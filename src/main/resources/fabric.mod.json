@@ -1,0 +1,35 @@
+{
+	"schemaVersion": 1,
+	"id": "playticle",
+	"version": "${version}",
+	"name": "Playticle",
+	"description": "Adaptive-skin fluid morph mod for Minecraft. Shape. Transform. Survive.",
+	"authors": [
+		"Playticle Team"
+	],
+	"contact": {},
+	"license": "MIT",
+	"icon": "assets/playticle/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.playticle.PlayticleMod"
+		],
+		"client": [
+			"com.playticle.client.PlayticleClientMod"
+		]
+	},
+	"mixins": [
+		"playticle.mixins.json",
+		{
+			"config": "playticle.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
