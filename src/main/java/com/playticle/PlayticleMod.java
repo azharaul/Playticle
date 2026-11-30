@@ -1,6 +1,10 @@
 package com.playticle;
 
 import com.playticle.command.PlayticleCommands;
+import com.playticle.config.PlayticleConfig;
+import com.playticle.morph.MorphAttachments;
+import com.playticle.morph.MorphFormRegistry;
+import com.playticle.morph.MorphManager;
 import com.playticle.net.PlayticleNetworking;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
@@ -14,7 +18,11 @@ public class PlayticleMod implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		LOGGER.info("Initializing Playticle (Shape. Transform. Survive.)");
+		PlayticleConfig.load();
+		MorphAttachments.init();
+		MorphFormRegistry.registerReloadListener();
 		PlayticleNetworking.registerPayloads();
+		MorphManager.registerEvents();
 		PlayticleCommands.register();
 	}
 

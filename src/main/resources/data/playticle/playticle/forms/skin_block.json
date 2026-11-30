@@ -1,0 +1,18 @@
+{
+  "type": "block_skin",
+  "target": "playticle:skin_block",
+  "display_name": "Skin Block",
+  "dimensions": {
+    "width": 1.0,
+    "height": 1.0,
+    "eye_height": 0.82
+  },
+  "face": {
+    "mode": "bake",
+    "anchor": "front",
+    "uv": [4, 4, 8, 8],
+    "offset": [0, 0, 0]
+  },
+  "recolor": "gradient_map",
+  "abilities": []
+}

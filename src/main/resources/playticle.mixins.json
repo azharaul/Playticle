@@ -2,7 +2,9 @@
 	"required": true,
 	"package": "com.playticle.mixin",
 	"compatibilityLevel": "JAVA_25",
-	"mixins": [],
+	"mixins": [
+		"AvatarDimensionsMixin"
+	],
 	"injectors": {
 		"defaultRequire": 1
 	},

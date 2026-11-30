@@ -2,14 +2,23 @@ package com.playticle.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.playticle.PlayticleMod;
+import com.playticle.client.morph.ClientMorphTracker;
 import com.playticle.client.render.ClientSkinResolver;
+import com.playticle.client.render.MorphRenderDispatcher;
 import com.playticle.client.render.MorphTextureFactory;
 import com.playticle.client.ui.PaletteDebugScreen;
+import com.playticle.config.PlayticleConfig;
+import com.playticle.morph.MorphFormRegistry;
+import com.playticle.net.MorphUpdatePayload;
 import com.playticle.net.OpenDebugPalettePayload;
+import com.playticle.net.RequestUnmorphPayload;
+import com.playticle.net.SyncFormsPayload;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRenderEvents;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.fabricmc.fabric.api.resource.v1.reloader.SimpleReloadListener;
 import net.minecraft.client.KeyMapping;
@@ -52,6 +61,7 @@ public class PlayticleClientMod implements ClientModInitializer {
 
 		textureFactory = new MorphTextureFactory();
 		skinResolver = new ClientSkinResolver(textureFactory);
+		ClientMorphTracker.init();
 
 		ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloadListener(
 				PlayticleMod.id("skin_palette_cleanup"),
@@ -68,13 +78,36 @@ public class PlayticleClientMod implements ClientModInitializer {
 				}
 		);
 
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> skinResolver.onResourceReload());
+		LivingEntityFeatureRenderEvents.ALLOW_CAPE_RENDER.register(state ->
+				!(PlayticleConfig.get().hideCapeWhenMorphed && MorphRenderDispatcher.isMorphed(state)));
+
+		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			if (client.level != null) {
+				ClientMorphTracker.tick(client.level);
+				while (unmorphKey.consumeClick()) {
+					if (client.player != null) {
+						ClientPlayNetworking.send(RequestUnmorphPayload.INSTANCE);
+					}
+				}
+			}
+		});
+
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			skinResolver.onResourceReload();
+			ClientMorphTracker.clear();
+		});
 
 		ClientPlayNetworking.registerGlobalReceiver(OpenDebugPalettePayload.TYPE, (payload, context) ->
 				context.client().execute(() -> {
 					Minecraft mc = context.client();
 					mc.gui.setScreen(new PaletteDebugScreen(payload.targetUuid(), payload.targetName(), skinResolver));
 				}));
+
+		ClientPlayNetworking.registerGlobalReceiver(MorphUpdatePayload.TYPE, (payload, context) ->
+				context.client().execute(() -> ClientMorphTracker.onMorphUpdate(payload, context.client())));
+
+		ClientPlayNetworking.registerGlobalReceiver(SyncFormsPayload.TYPE, (payload, context) ->
+				context.client().execute(() -> MorphFormRegistry.applySyncedForms(payload.forms())));
 	}
 
 	public static MorphTextureFactory textureFactory() {
