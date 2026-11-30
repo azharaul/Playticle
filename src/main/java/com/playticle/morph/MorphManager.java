@@ -187,7 +187,9 @@ public final class MorphManager {
 		}
 
 		EntityDimensions targetDims = dimensionsForForm(targetForm, player.getPose());
-		Vec3 fitPos = findFitPosition(player, targetDims);
+		Vec3 fitPos = player.isPassenger()
+				? (fitsAt(player, targetDims, player.position()) ? player.position() : null)
+				: findFitPosition(player, targetDims);
 		if (fitPos == null) {
 			if (notifyFailure) {
 				player.sendOverlayMessage(Component.literal("Not enough space to morph into " + targetForm.displayName()));
@@ -240,15 +242,12 @@ public final class MorphManager {
 		}
 
 		if (checkFit) {
-			EntityDimensions humanDims = player.getDefaultDimensions(Pose.STANDING);
-			EntityDimensions rawHuman = EntityDimensions.scalable(0.6f, 1.8f).withEyeHeight(1.62f);
-			Vec3 fitPos = findFitPosition(player, rawHuman);
-			if (fitPos == null && !PlayticleConfig.get().fitFailureMode.equals("nudge")) {
-				if (notifyFailure) {
-					player.sendOverlayMessage(Component.literal("Not enough space to unmorph here"));
-				}
-				return false;
-			}
+			EntityDimensions rawHuman = player.isShiftKeyDown()
+					? EntityDimensions.scalable(0.6f, 1.5f).withEyeHeight(1.27f)
+					: EntityDimensions.scalable(0.6f, 1.8f).withEyeHeight(1.62f);
+			Vec3 fitPos = player.isPassenger()
+					? (fitsAt(player, rawHuman, player.position()) ? player.position() : null)
+					: findFitPosition(player, rawHuman);
 			if (fitPos == null) {
 				if (notifyFailure) {
 					player.sendOverlayMessage(Component.literal("Not enough space to unmorph here"));
@@ -294,9 +293,11 @@ public final class MorphManager {
 				? dimensionsForForm(activeForm, player.getPose())
 				: EntityDimensions.scalable(0.6f, 1.8f).withEyeHeight(1.62f);
 
-		Vec3 safePos = findFitPosition(player, targetDims);
-		if (safePos != null && safePos.distanceToSqr(player.position()) > 1.0E-5) {
-			player.teleportTo(safePos.x, safePos.y, safePos.z);
+		if (!player.isPassenger()) {
+			Vec3 safePos = findFitPosition(player, targetDims);
+			if (safePos != null && safePos.distanceToSqr(player.position()) > 1.0E-5) {
+				player.teleportTo(safePos.x, safePos.y, safePos.z);
+			}
 		}
 		player.refreshDimensions();
 	}

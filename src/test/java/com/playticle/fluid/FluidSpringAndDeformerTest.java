@@ -92,4 +92,29 @@ class FluidSpringAndDeformerTest {
 		assertEquals(255, (tinted >>> 16) & 0xFF);
 		assertEquals(128, (tinted >>> 8) & 0xFF);
 	}
+
+	@Test
+	void landingSquashThresholdsScalesAndSettlesCleanly() {
+		FluidSpringSolver.FluidParams params = defaultParams();
+		assertEquals(0.0f, FluidSpringSolver.normalizeLandingImpact(0.20, 0.35f), 1e-5f);
+		float small = FluidSpringSolver.normalizeLandingImpact(0.40, 0.35f);
+		float large = FluidSpringSolver.normalizeLandingImpact(1.40, 0.35f);
+		assertTrue(small >= 0.15f && small < large);
+		assertEquals(1.0f, large, 1e-5f);
+
+		float minScale = 1.0f;
+		float maxScale = 1.0f;
+		for (float t = 0.5f; t < 13.5f; t += 0.5f) {
+			FluidSpringSolver.FluidFrame f = FluidSpringSolver.evaluateLandingSquash(t, large, params);
+			assertTrue(f.active());
+			minScale = Math.min(minScale, f.scaleY());
+			maxScale = Math.max(maxScale, f.scaleY());
+		}
+		assertTrue(minScale < 0.85f, "Landing squash should compress vertically, minScale=" + minScale);
+		assertTrue(maxScale > 1.02f, "Landing rebound should slightly overshoot 1.0, maxScale=" + maxScale);
+
+		FluidSpringSolver.FluidFrame rest = FluidSpringSolver.evaluateLandingSquash(14.0f, large, params);
+		assertFalse(rest.active());
+		assertEquals(1.0f, rest.scaleY(), 1e-5f);
+	}
 }

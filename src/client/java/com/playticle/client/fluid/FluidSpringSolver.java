@@ -129,6 +129,18 @@ public final class FluidSpringSolver {
 	}
 
 	/**
+	 * Normalizes downward landing velocity above {@code threshold} into a clamped {@code [0.15, 1.0]} impact factor,
+	 * returning {@code 0.0f} below threshold.
+	 */
+	public static float normalizeLandingImpact(double downSpeed, float threshold) {
+		if (downSpeed <= threshold) {
+			return 0.0f;
+		}
+		double scaled = (downSpeed - threshold) / 0.85 + 0.22;
+		return (float) Math.max(0.15, Math.min(1.0, scaled));
+	}
+
+	/**
 	 * Evaluates a single rubber squash-and-rebound landing pulse using the same semi-implicit Euler spring.
 	 */
 	public static FluidFrame evaluateLandingSquash(float elapsedTicks, float impactSpeed, FluidParams params) {

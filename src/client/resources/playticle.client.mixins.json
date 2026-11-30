@@ -3,7 +3,9 @@
 	"package": "com.playticle.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"AbstractClientPlayerFovMixin",
 		"AvatarRendererMixin",
+		"CameraEyeHeightMixin",
 		"LivingEntityRendererMixin",
 		"RenderSetupAccessor",
 		"RenderTypeAccessor"

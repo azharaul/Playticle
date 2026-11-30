@@ -1,6 +1,7 @@
 package com.playticle.client.morph;
 
 import com.playticle.client.fluid.CapturedQuadBuffer;
+import com.playticle.client.fluid.FluidSpringSolver;
 import com.playticle.config.PlayticleConfig;
 import com.playticle.morph.MimicBlockHelper;
 import com.playticle.morph.MorphForm;
@@ -48,7 +49,7 @@ public final class ClientMorphTracker {
 
 		// Landing squash tracking (M6)
 		private boolean prevOnGround = true;
-		private double prevVy = 0.0;
+		private double airDownSpeed = 0.0;
 		private long landingSquashStartTick = -1L;
 		private float landingImpactSpeed = 0.0f;
 
@@ -165,7 +166,11 @@ public final class ClientMorphTracker {
 		for (Player player : level.players()) {
 			Entry entry = ENTRIES.get(player.getUUID());
 			if (entry == null) {
-				continue;
+				if (!cfg.landingSquash) {
+					continue;
+				}
+				entry = new Entry(MorphState.HUMAN, -1L);
+				ENTRIES.put(player.getUUID(), entry);
 			}
 			if (!entry.hitboxRefreshed && entry.clientStartTick >= 0L) {
 				if (now >= entry.clientStartTick + entry.state.swapTickOffset()) {
@@ -174,11 +179,19 @@ public final class ClientMorphTracker {
 				}
 			}
 
-			tickSolidify(level, player, entry, now, cfg);
+			tickPlayerMotion(level, player, entry, now, cfg);
+		}
+
+		if (now % 40L == 0L && !ENTRIES.isEmpty()) {
+			ENTRIES.entrySet().removeIf(e -> {
+				Entry val = e.getValue();
+				boolean activeSquash = val.landingSquashStartTick >= 0L && (now - val.landingSquashStartTick) < 20L;
+				return !val.state.isMorphed() && !activeSquash && level.getPlayerByUUID(e.getKey()) == null;
+			});
 		}
 	}
 
-	private static void tickSolidify(ClientLevel level, Player player, Entry entry, long now, PlayticleConfig cfg) {
+	private static void tickPlayerMotion(ClientLevel level, Player player, Entry entry, long now, PlayticleConfig cfg) {
 		double px = player.getX();
 		double py = player.getY();
 		double pz = player.getZ();
@@ -187,6 +200,7 @@ public final class ClientMorphTracker {
 			entry.lastX = px;
 			entry.lastY = py;
 			entry.lastZ = pz;
+			entry.prevOnGround = player.onGround();
 			return;
 		}
 
@@ -197,6 +211,45 @@ public final class ClientMorphTracker {
 		entry.lastY = py;
 		entry.lastZ = pz;
 
+		tickLandingSquash(player, entry, now, dy, cfg);
+		tickSolidify(level, player, entry, now, dx, dy, dz, cfg);
+	}
+
+	private static void tickLandingSquash(Player player, Entry entry, long now, double dy, PlayticleConfig cfg) {
+		boolean grounded = player.onGround();
+		boolean exempt = player.isInWater()
+				|| player.isInLava()
+				|| player.getAbilities().flying
+				|| player.isFallFlying()
+				|| player.isPassenger()
+				|| player.onClimbable();
+
+		if (!grounded) {
+			if (exempt) {
+				entry.airDownSpeed = 0.0;
+			} else {
+				double downSpeed = Math.max(-dy, -player.getDeltaMovement().y);
+				if (downSpeed > 0.04) {
+					entry.airDownSpeed = Math.max(downSpeed, entry.airDownSpeed * 0.85);
+				} else if (dy > 0.04) {
+					entry.airDownSpeed *= 0.5;
+				}
+			}
+		} else {
+			if (!entry.prevOnGround && cfg.landingSquash && !exempt) {
+				double rawImpact = Math.max(entry.airDownSpeed, -dy);
+				if (rawImpact > cfg.landingVelocityThreshold) {
+					float normalized = FluidSpringSolver.normalizeLandingImpact(rawImpact, cfg.landingVelocityThreshold);
+					entry.triggerLandingSquash(now, normalized);
+				}
+			}
+			entry.airDownSpeed = 0.0;
+		}
+		entry.prevOnGround = grounded;
+	}
+
+	private static void tickSolidify(ClientLevel level, Player player, Entry entry, long now,
+			double dx, double dy, double dz, PlayticleConfig cfg) {
 		double movedSq = dx * dx + dy * dy + dz * dz;
 		boolean moved = movedSq > 1.0E-4 || player.getDeltaMovement().horizontalDistanceSqr() > 2.5E-5 || player.isSwimming();
 
