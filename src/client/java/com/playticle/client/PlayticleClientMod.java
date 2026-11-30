@@ -18,6 +18,7 @@ import com.playticle.net.OpenDebugPalettePayload;
 import com.playticle.net.RequestUnmorphPayload;
 import com.playticle.net.SyncFormsPayload;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -127,6 +128,13 @@ public class PlayticleClientMod implements ClientModInitializer {
 			com.playticle.client.render.BoatMorphRenderer.clearCache();
 			skinResolver.onResourceReload();
 			ClientMorphTracker.clear();
+		});
+
+		ClientEntityEvents.ENTITY_UNLOAD.register((entity, world) -> {
+			if (entity instanceof net.minecraft.world.entity.player.Player player) {
+				skinResolver.onPlayerLeft(player.getUUID());
+				ClientMorphTracker.onPlayerUnload(player.getUUID());
+			}
 		});
 
 		ClientPlayNetworking.registerGlobalReceiver(OpenDebugPalettePayload.TYPE, (payload, context) ->

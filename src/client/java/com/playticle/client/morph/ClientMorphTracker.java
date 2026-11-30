@@ -306,6 +306,13 @@ public final class ClientMorphTracker {
 		ENTRIES.remove(uuid);
 	}
 
+	public static void onPlayerUnload(UUID uuid) {
+		Entry entry = ENTRIES.get(uuid);
+		if (entry != null && !entry.state.isMorphed()) {
+			ENTRIES.remove(uuid);
+		}
+	}
+
 	public static void clear() {
 		ENTRIES.clear();
 		MorphFormRegistry.clearSyncedForms();
