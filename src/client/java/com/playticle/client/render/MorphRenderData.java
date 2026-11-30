@@ -12,6 +12,7 @@ import java.util.UUID;
  */
 public record MorphRenderData(
 		UUID playerUuid,
+		ClientMorphTracker.Entry entry,
 		MorphState state,
 		ClientSkinResolver.ResolvedSkin resolvedSkin,
 		long clientGameTime,
@@ -47,6 +48,7 @@ public record MorphRenderData(
 	) {
 		return new MorphRenderData(
 				uuid,
+				entry,
 				entry.state(),
 				skin,
 				gameTime,
@@ -66,15 +68,22 @@ public record MorphRenderData(
 		);
 	}
 
+	public float elapsedTicks() {
+		if (clientStartTick < 0L) {
+			return -1.0f;
+		}
+		return (clientGameTime - clientStartTick) + partialTick;
+	}
+
 	public boolean isTransitioning() {
 		if (clientStartTick < 0L || !state.fluidTransition() || state.transitionDurationTicks() <= 0) {
 			return false;
 		}
-		long elapsed = clientGameTime - clientStartTick;
-		return elapsed >= 0L && elapsed < state.transitionDurationTicks();
+		float elapsed = elapsedTicks();
+		return elapsed >= 0.0f && elapsed < state.transitionDurationTicks();
 	}
 
 	public boolean hasActiveMorphOrTransition() {
-		return state.isMorphed() || isTransitioning();
+		return state.isMorphed() || isTransitioning() || (landingSquashStartTick >= 0L && (clientGameTime - landingSquashStartTick) < 14L);
 	}
 }

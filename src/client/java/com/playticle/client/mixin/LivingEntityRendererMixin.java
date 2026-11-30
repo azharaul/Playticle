@@ -25,7 +25,8 @@ public abstract class LivingEntityRendererMixin<S extends LivingEntityRenderStat
 			CallbackInfo ci
 	) {
 		if (state instanceof AvatarRenderState avatarState) {
-			if (MorphRenderDispatcher.submit(avatarState, poseStack, submitNodeCollector, camera)) {
+			Object model = ((LivingEntityRenderer<?, ?, ?>) (Object) this).getModel();
+			if (MorphRenderDispatcher.submit(avatarState, model, poseStack, submitNodeCollector, camera)) {
 				ci.cancel();
 			}
 		}

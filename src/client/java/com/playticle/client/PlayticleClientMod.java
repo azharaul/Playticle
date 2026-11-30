@@ -2,6 +2,7 @@ package com.playticle.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.playticle.PlayticleMod;
+import com.playticle.client.fluid.ClientFluidDebugManager;
 import com.playticle.client.morph.ClientMorphTracker;
 import com.playticle.client.render.ClientSkinResolver;
 import com.playticle.client.render.MorphRenderDispatcher;
@@ -9,6 +10,7 @@ import com.playticle.client.render.MorphTextureFactory;
 import com.playticle.client.ui.PaletteDebugScreen;
 import com.playticle.config.PlayticleConfig;
 import com.playticle.morph.MorphFormRegistry;
+import com.playticle.net.DebugFluidPayload;
 import com.playticle.net.MorphUpdatePayload;
 import com.playticle.net.OpenDebugPalettePayload;
 import com.playticle.net.RequestUnmorphPayload;
@@ -19,6 +21,8 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.fabricmc.fabric.api.resource.v1.reloader.SimpleReloadListener;
 import net.minecraft.client.KeyMapping;
@@ -81,9 +85,13 @@ public class PlayticleClientMod implements ClientModInitializer {
 		LivingEntityFeatureRenderEvents.ALLOW_CAPE_RENDER.register(state ->
 				!(PlayticleConfig.get().hideCapeWhenMorphed && MorphRenderDispatcher.isMorphed(state)));
 
+		LevelRenderEvents.START_MAIN.register(ctx -> ClientMorphTracker.beginRenderFrame());
+		HudElementRegistry.addLast(PlayticleMod.id("fluid_debug_hud"), ClientFluidDebugManager::extractHudOverlay);
+
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			if (client.level != null) {
 				ClientMorphTracker.tick(client.level);
+				ClientFluidDebugManager.tick(client);
 				while (unmorphKey.consumeClick()) {
 					if (client.player != null) {
 						ClientPlayNetworking.send(RequestUnmorphPayload.INSTANCE);
@@ -93,6 +101,7 @@ public class PlayticleClientMod implements ClientModInitializer {
 		});
 
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			ClientFluidDebugManager.stop(client);
 			skinResolver.onResourceReload();
 			ClientMorphTracker.clear();
 		});
@@ -102,6 +111,9 @@ public class PlayticleClientMod implements ClientModInitializer {
 					Minecraft mc = context.client();
 					mc.gui.setScreen(new PaletteDebugScreen(payload.targetUuid(), payload.targetName(), skinResolver));
 				}));
+
+		ClientPlayNetworking.registerGlobalReceiver(DebugFluidPayload.TYPE, (payload, context) ->
+				context.client().execute(() -> ClientFluidDebugManager.handlePayload(payload, context.client())));
 
 		ClientPlayNetworking.registerGlobalReceiver(MorphUpdatePayload.TYPE, (payload, context) ->
 				context.client().execute(() -> ClientMorphTracker.onMorphUpdate(payload, context.client())));

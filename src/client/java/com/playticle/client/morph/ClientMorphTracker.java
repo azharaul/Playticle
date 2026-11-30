@@ -1,5 +1,6 @@
 package com.playticle.client.morph;
 
+import com.playticle.client.fluid.CapturedQuadBuffer;
 import com.playticle.morph.MorphFormRegistry;
 import com.playticle.morph.MorphState;
 import com.playticle.net.MorphUpdatePayload;
@@ -10,7 +11,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -25,6 +25,10 @@ public final class ClientMorphTracker {
 		private MorphState state;
 		private long clientStartTick;
 		private boolean hitboxRefreshed;
+
+		// Reusable per-player quad capture buffers (zero per-frame allocation)
+		private final CapturedQuadBuffer oldQuadBuffer = new CapturedQuadBuffer();
+		private final CapturedQuadBuffer newQuadBuffer = new CapturedQuadBuffer();
 
 		// Solidify / mimic state (M5)
 		private double lastX;
@@ -54,6 +58,14 @@ public final class ClientMorphTracker {
 			return clientStartTick;
 		}
 
+		public CapturedQuadBuffer oldQuadBuffer() {
+			return oldQuadBuffer;
+		}
+
+		public CapturedQuadBuffer newQuadBuffer() {
+			return newQuadBuffer;
+		}
+
 		public boolean isSolidified() {
 			return solidified;
 		}
@@ -77,11 +89,24 @@ public final class ClientMorphTracker {
 	}
 
 	private static final Map<UUID, Entry> ENTRIES = new ConcurrentHashMap<>();
+	private static int deformedPlayersThisFrame = 0;
 
 	private ClientMorphTracker() {}
 
 	public static void init() {
 		MorphState.setClientHitboxResolver(ClientMorphTracker::resolveHitboxFormId);
+	}
+
+	public static void beginRenderFrame() {
+		deformedPlayersThisFrame = 0;
+	}
+
+	public static boolean tryAcquireDeformedSlot(int maxDeformedPlayers) {
+		if (deformedPlayersThisFrame >= maxDeformedPlayers) {
+			return false;
+		}
+		deformedPlayersThisFrame++;
+		return true;
 	}
 
 	public static void onMorphUpdate(MorphUpdatePayload payload, Minecraft mc) {
@@ -97,27 +122,32 @@ public final class ClientMorphTracker {
 			clientStartTick = clientNow - elapsedOnServer;
 		}
 
-		Entry entry = ENTRIES.get(payload.playerUuid());
-		if (entry == null) {
-			entry = new Entry(state, clientStartTick);
-			ENTRIES.put(payload.playerUuid(), entry);
-		} else {
-			entry.state = state;
-			entry.clientStartTick = clientStartTick;
-			entry.hitboxRefreshed = false;
-			entry.solidified = false;
-			entry.stillTicks = 0;
-		}
+		setClientState(payload.playerUuid(), state, clientStartTick);
 
 		if (level != null) {
 			Entity entity = level.getEntity(payload.entityId());
 			if (!(entity instanceof Player)) {
 				entity = level.getPlayerByUUID(payload.playerUuid());
 			}
-			if (entity instanceof Player player && (clientStartTick < 0L || clientNow >= clientStartTick + state.swapTickOffset())) {
+			Entry entry = ENTRIES.get(payload.playerUuid());
+			if (entity instanceof Player player && entry != null && (clientStartTick < 0L || clientNow >= clientStartTick + state.swapTickOffset())) {
 				entry.hitboxRefreshed = true;
 				player.refreshDimensions();
 			}
+		}
+	}
+
+	public static void setClientState(UUID playerUuid, MorphState state, long clientStartTick) {
+		Entry entry = ENTRIES.get(playerUuid);
+		if (entry == null) {
+			entry = new Entry(state, clientStartTick);
+			ENTRIES.put(playerUuid, entry);
+		} else {
+			entry.state = state;
+			entry.clientStartTick = clientStartTick;
+			entry.hitboxRefreshed = false;
+			entry.solidified = false;
+			entry.stillTicks = 0;
 		}
 	}
 
@@ -139,10 +169,6 @@ public final class ClientMorphTracker {
 
 	public static @Nullable Entry get(UUID uuid) {
 		return ENTRIES.get(uuid);
-	}
-
-	public static @Nullable Entry getOrCreateEntry(UUID uuid) {
-		return ENTRIES.computeIfAbsent(uuid, k -> new Entry(MorphState.HUMAN, -1L));
 	}
 
 	public static @Nullable Identifier resolveHitboxFormId(Player player) {
@@ -168,9 +194,5 @@ public final class ClientMorphTracker {
 	public static void clear() {
 		ENTRIES.clear();
 		MorphFormRegistry.clearSyncedForms();
-	}
-
-	public static Iterator<Map.Entry<UUID, Entry>> activeEntries() {
-		return ENTRIES.entrySet().iterator();
 	}
 }

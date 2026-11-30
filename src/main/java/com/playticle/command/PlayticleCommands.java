@@ -22,6 +22,7 @@ import net.minecraft.server.permissions.PermissionLevel;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public final class PlayticleCommands {
 	private static final SuggestionProvider<CommandSourceStack> FORM_SUGGESTIONS = (ctx, builder) ->
@@ -76,6 +77,25 @@ public final class PlayticleCommands {
 								.executes(ctx -> executeDebugPalette(ctx.getSource(), ctx.getSource().getPlayerOrException()))
 								.then(Commands.argument("player", EntityArgument.player())
 										.executes(ctx -> executeDebugPalette(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))
+								)
+						)
+						.then(Commands.literal("fluid")
+								.executes(ctx -> executeDebugFluid(ctx.getSource(), Optional.empty(), Optional.empty(), false))
+								.then(Commands.literal("stop")
+										.executes(ctx -> executeDebugFluid(ctx.getSource(), Optional.empty(), Optional.empty(), true))
+								)
+								.then(Commands.argument("from", IdentifierArgument.id())
+										.suggests(FORM_SUGGESTIONS)
+										.executes(ctx -> executeDebugFluid(ctx.getSource(), Optional.empty(), Optional.of(IdentifierArgument.getId(ctx, "from")), false))
+										.then(Commands.argument("to", IdentifierArgument.id())
+												.suggests(FORM_SUGGESTIONS)
+												.executes(ctx -> executeDebugFluid(
+														ctx.getSource(),
+														Optional.of(IdentifierArgument.getId(ctx, "from")),
+														Optional.of(IdentifierArgument.getId(ctx, "to")),
+														false
+												))
+										)
 								)
 						)
 				)
@@ -145,6 +165,21 @@ public final class PlayticleCommands {
 		}
 		PlayticleNetworking.sendOpenDebugPalette(caller, target);
 		source.sendSuccess(() -> Component.literal("Opened skin palette debugger for " + target.getGameProfile().name()), false);
+		return 1;
+	}
+
+	private static int executeDebugFluid(
+			CommandSourceStack source,
+			Optional<Identifier> from,
+			Optional<Identifier> to,
+			boolean stop
+	) {
+		ServerPlayer caller = source.getPlayer();
+		if (caller == null) {
+			source.sendFailure(Component.literal("Fluid debug preview must be run by a player client."));
+			return 0;
+		}
+		PlayticleNetworking.sendDebugFluid(caller, from, to, stop);
 		return 1;
 	}
 }

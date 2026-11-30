@@ -5,9 +5,11 @@ import com.playticle.morph.MorphManager;
 import com.playticle.morph.MorphState;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.List;
+import java.util.Optional;
 
 public final class PlayticleNetworking {
 	private static boolean registered = false;
@@ -22,6 +24,7 @@ public final class PlayticleNetworking {
 
 		// S2C
 		PayloadTypeRegistry.clientboundPlay().register(OpenDebugPalettePayload.TYPE, OpenDebugPalettePayload.STREAM_CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(DebugFluidPayload.TYPE, DebugFluidPayload.STREAM_CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(MorphUpdatePayload.TYPE, MorphUpdatePayload.STREAM_CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(SyncFormsPayload.TYPE, SyncFormsPayload.STREAM_CODEC);
 
@@ -56,6 +59,12 @@ public final class PlayticleNetworking {
 	public static void sendSyncForms(ServerPlayer recipient, List<MorphForm> forms) {
 		if (ServerPlayNetworking.canSend(recipient, SyncFormsPayload.TYPE)) {
 			ServerPlayNetworking.send(recipient, new SyncFormsPayload(forms));
+		}
+	}
+
+	public static void sendDebugFluid(ServerPlayer recipient, Optional<Identifier> from, Optional<Identifier> to, boolean stop) {
+		if (ServerPlayNetworking.canSend(recipient, DebugFluidPayload.TYPE)) {
+			ServerPlayNetworking.send(recipient, new DebugFluidPayload(from, to, stop));
 		}
 	}
 }
