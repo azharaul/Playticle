@@ -5,7 +5,9 @@
 	"mixins": [
 		"AvatarDimensionsMixin",
 		"EntitySoundMixin",
-		"PlayerBoatPhysicsMixin"
+		"LivingEntityGlideMixin",
+		"PlayerBoatPhysicsMixin",
+		"PlayerFallAndGlideMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

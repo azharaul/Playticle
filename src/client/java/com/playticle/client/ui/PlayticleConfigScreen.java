@@ -113,9 +113,9 @@ public final class PlayticleConfigScreen extends Screen {
 			addToggleRow(cx - 170, y, "Skin Block 32x32",
 					() -> cfg.skinBlockResolution == 32,
 					v -> cfg.skinBlockResolution = v ? 32 : 16);
-			addToggleRow(cx + 8, y, "Allow Any Mob",
-					() -> cfg.allowGenericEntityMorphs,
-					v -> cfg.allowGenericEntityMorphs = v);
+			addToggleRow(cx + 8, y, "Slime No Fall Dmg",
+					() -> cfg.slimeLandingNoFallDamage,
+					v -> cfg.slimeLandingNoFallDamage = v);
 		}
 
 		this.addRenderableWidget(Button.builder(Component.literal("Save & Apply"), btn -> {

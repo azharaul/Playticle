@@ -181,6 +181,57 @@ public final class SkinTextureGenerator {
 		return face16;
 	}
 
+	/**
+	 * Generates an original 32x32 procedural stretched-body wing texture derived purely from
+	 * the player's {@link SkinPalette} (skin tendons + rubber webbing + accent veins).
+	 */
+	public static int[] generateBodyWingsTexture(SkinPalette palette) {
+		final int w = 32;
+		final int h = 32;
+		int[] out = new int[w * h];
+		for (int y = 0; y < h; y++) {
+			for (int x = 0; x < w; x++) {
+				// Rectangular faces mapped inside UV [0..16] x [0..24] for shoulder spar & primary membrane,
+				// plus organic trailing scalloped wingtips across x in [0..32), y in [0..32)
+				float u = x / 31.0f;
+				float v = y / 31.0f;
+
+				// Scalloped organic trailing edge shape when rendered onto outer feathered panels (v > 0.65 cutouts)
+				float scallop = 0.08f * (float) Math.sin(u * Math.PI * 3.0);
+				if (v > 0.92f + scallop * 0.4f && (x % 6 == 0 || x > 26)) {
+					out[x + y * w] = 0;
+					continue;
+				}
+
+				boolean leadingSpar = y < 4 || x < 4;
+				boolean ribVein = Math.abs((y - x * 0.72f)) < 1.2f
+						|| Math.abs((y - x * 1.35f)) < 1.1f
+						|| (x >= 14 && x <= 16);
+				boolean outerOutline = x == 0 || y == 0 || x == 31 || y >= 30;
+
+				int color;
+				if (outerOutline) {
+					color = palette.outline();
+				} else if (leadingSpar) {
+					float t = Math.min(1.0f, 0.35f + (1.0f - v) * 0.55f);
+					color = OklabColor.lerpArgb(palette.skinTone(), palette.primary(), 0.45f + 0.25f * (1.0f - t));
+				} else if (ribVein) {
+					color = OklabColor.lerpArgb(palette.accent(), palette.highlight(), 0.28f * (1.0f - u));
+				} else {
+					float diag = Math.max(0.0f, Math.min(1.0f, 0.35f * (1.0f - u) + 0.65f * (1.0f - v)));
+					int base = OklabColor.lerpArgb(palette.secondary(), palette.primary(), diag);
+					int n = mixHash(x, y, 77) & 0xFF;
+					if ((n & 7) == 0) {
+						base = OklabColor.lerpArgb(base, palette.highlight(), 0.22f);
+					}
+					color = base;
+				}
+				out[x + y * w] = color | 0xFF000000;
+			}
+		}
+		return out;
+	}
+
 	private static int mixHash(int x, int y, int salt) {
 		int h = x * 374761393 + y * 668265263 + salt * 1442695041;
 		h = (h ^ (h >>> 13)) * 1274126177;

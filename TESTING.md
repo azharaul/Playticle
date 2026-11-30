@@ -42,23 +42,23 @@ Static invariants verified:
 - Run `/playticle debug fluid` -> confirm smooth Anticipation squash -> wobble + ellipsoid blob + palette tint -> invisible peak swap -> spring overshoot -> damped settle, both on you and the dummy.
 - Edit `config/playticle.json` (e.g. `overshoot`, `blobness`, `reducedMotion`) while active and verify live reload & telemetry HUD match.
 
-### 2.4 Animals, Generic Mobs & Face Decals (`M4`)
-- Test built-in animals (`cow`, `pig`, `chicken`, `sheep`, `wolf`, `cat`, `fox`, `horse`, `rabbit`): check proportions, walk/swim legs, face visibility (`bake` / head `decal`), and deformation of both body and face decal during transitions.
-- Test generic entity morphs (`/playticle morph minecraft:bee`, `minecraft:axolotl`, `minecraft:villager`, `minecraft:enderman`).
+### 2.4 Animals, Generic Mobs & Crosshair Morph (`M4` + Crosshair Rule)
+- Aim crosshair directly at a cow (`[V] Morph: Cow` HUD indicator appears below crosshair) and press **`V`**: confirm cow renders cleanly with baked/decal skin-toned appearance, adult proportions, and walk/idle animation. Press **`V`** while looking at empty air/blocks -> confirm keybind stays inactive and does not morph.
+- Aim at any other mob (`pig`, `sheep`, `horse`, `allay`, `zombie`, `bee`, etc.) -> verify generic entity rendering works cleanly without dummy entity ID crashes.
+- Confirm menus (`G` Radial Menu & Form Browser) show **only** `Skin Block`, `Body Wings (Elytra)`, `Boat`, and `Mimic Block` — no animals/mobs appear in menus.
 - Verify denied entities (`minecraft:ender_dragon`, `minecraft:wither`, `minecraft:warden`, `minecraft:player`) cannot be morphed.
-- Verify optional footsteps (`footstepSounds`) and ambient sounds (`ambientSounds`).
 
-### 2.5 Boat & Mimic Block (`M5`)
-- `/playticle morph playticle:boat`: enter water -> verify boat floats near surface without nose-dive swim pose, gentle water bobbing & paddle motion, bow face decal (which also deforms during transitions), and optional `boatWaterSpeedBoost` toggle.
-- `/playticle mimic nearby` on stone/grass/stairs -> verify block mimic matches surface/nearby block; `/playticle mimic minecraft:diamond_block` -> check exact block render + transition crossfade; stand still ~1s -> verify visual-only 90° snap solidify + soft placement sound + zero real blocks placed.
+### 2.5 Boat, Body Wings (Elytra) & Mimic Block (`M5` + Wings)
+- `/playticle morph playticle:boat`: enter water -> verify boat floats near surface without nose-dive swim pose, moves at vanilla boat speed (`~8 m/s`), paddles animate, bow face decal shows, and `boatWaterSpeedBoost` adds extra speed if enabled.
+- Select **Body Wings (Elytra)** from `G` menu -> confirm stretched skin wings emerge fluidly from shoulders, jump mid-air + press Space to glide cleanly, boost with Firework Rockets, test crouching/1-high gap fit while gliding, and verify no chestplate Elytra item is needed.
+- `/playticle mimic nearby` or pick blocks from the Form Browser `Mimic Block` tab -> verify block match, 90° grid-snap solidify after ~1s, and zero real blocks placed.
 
-### 2.6 Jelly Landing & Real-Time Rules (`M6`)
-- Drop `3+` blocks in `F5` as both human and morphed form -> verify single rubber squash & rebound (`landingSquash`) scaled by impact height without network packets.
-- Morph between small (`rabbit`) and tall (`horse`) forms -> check smoothed camera eye height (and optional `firstPersonFovPulse: true`).
-- Mount and dismount a boat / minecart / horse while morphed -> verify rider remains seated cleanly and never gets pushed off during hitbox swaps.
+### 2.6 Slime Landing & Fall Immunity (`M6`)
+- Drop `3+` blocks in **Survival mode** as human or morphed -> verify **zero fall damage**, slime squish sound, and `26`-tick slime melt puddle (widens flat on `y = 0` before springing elastically back up).
+- Morph between small (`rabbit`) and tall (`horse`) forms -> check smoothed camera eye height.
+- Mount/dismount a boat/minecart/horse while morphed cleanly.
 
 ### 2.7 UI, Favorites & Mod Menu (`M7`)
-- Hold `G` -> sweep to slice -> release `G` -> morphs immediately; release in center deadzone -> cancels safely; tap `G` -> click slice or `Browse Forms...`.
-- Open Form Browser -> search across `All`, `Built-In`, `Favorites`, `Any Mob`, `Mimic Block`; star/unstar forms; press `J` to cycle favorites; click `Mimic Nearby`.
-- Open Config screen (in-game `Config...` button or Mod Menu if installed) -> change parameters and verify `Save & Apply` persists to `config/playticle.json`.
-- Verify client boots cleanly with **no** Mod Menu JAR present.
+- Hold `G` -> sweep to `Skin Block`, `Body Wings (Elytra)`, `Boat`, or `Mimic Nearby` -> release `G` -> morphs immediately; release in center deadzone -> cancels safely.
+- Open Form Browser -> search across `Forms`, `Favorites`, `Mimic Block`; star/unstar non-entity forms; press `J` to cycle favorites.
+- Open Config screen (`Config...` or Mod Menu if installed) -> verify `Slime No Fall Dmg` and fluid parameters save cleanly to `config/playticle.json`.

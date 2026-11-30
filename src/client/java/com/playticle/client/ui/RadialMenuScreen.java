@@ -66,11 +66,13 @@ public final class RadialMenuScreen extends Screen {
 			}
 		}
 
-		addUniqueSlice(MorphFormRegistry.MIMIC_BLOCK_ID, MimicBlockHelper.NEARBY_TOKEN, seenKeys);
 		addUniqueSlice(MorphFormRegistry.SKIN_BLOCK_ID, null, seenKeys);
+		addUniqueSlice(MorphFormRegistry.ELYTRA_ID, null, seenKeys);
 		addUniqueSlice(MorphFormRegistry.BOAT_ID, null, seenKeys);
+		addUniqueSlice(MorphFormRegistry.MIMIC_BLOCK_ID, MimicBlockHelper.NEARBY_TOKEN, seenKeys);
 		for (MorphForm form : MorphFormRegistry.allRegisteredForms()) {
 			if (slices.size() >= MAX_SLICES) break;
+			if (form.type() == MorphForm.FormType.ENTITY) continue;
 			if (MorphFormRegistry.isAllowed(form.id())) {
 				String var = form.type() == MorphForm.FormType.BLOCK_MIMIC ? MimicBlockHelper.NEARBY_TOKEN : null;
 				addUniqueSlice(form.id(), var, seenKeys);
@@ -83,7 +85,7 @@ public final class RadialMenuScreen extends Screen {
 			return;
 		}
 		MorphForm form = MorphFormRegistry.get(formId);
-		if (form == null) {
+		if (form == null || form.type() == MorphForm.FormType.ENTITY) {
 			return;
 		}
 		String resolvedVar = form.type() == MorphForm.FormType.BLOCK_MIMIC && (variantParam == null || variantParam.isBlank())

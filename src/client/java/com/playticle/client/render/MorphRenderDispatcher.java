@@ -53,7 +53,7 @@ public final class MorphRenderDispatcher {
 				&& (gameTime - entry.clientStartTick()) < morphState.transitionDurationTicks();
 
 		boolean landingSquash = entry.landingSquashStartTick() >= 0L
-				&& (gameTime - entry.landingSquashStartTick()) < 14L;
+				&& (gameTime - entry.landingSquashStartTick()) < FluidSpringSolver.LANDING_DURATION_TICKS;
 
 		if (!morphState.isMorphed() && !transitioning && !landingSquash) {
 			state.setData(MorphRenderData.KEY, null);
@@ -81,6 +81,32 @@ public final class MorphRenderDispatcher {
 	public static boolean isMorphed(AvatarRenderState state) {
 		MorphRenderData data = state.getData(MorphRenderData.KEY);
 		return data != null && data.hasActiveMorphOrTransition();
+	}
+
+	public static boolean isNonHumanoidMorph(AvatarRenderState state) {
+		MorphRenderData data = state.getData(MorphRenderData.KEY);
+		if (data == null || !data.hasActiveMorphOrTransition()) {
+			return false;
+		}
+		Identifier formId = activeVisualFormId(data);
+		if (formId == null) {
+			return false;
+		}
+		MorphForm form = MorphFormRegistry.get(formId);
+		return form != null && form.type() != MorphForm.FormType.ELYTRA;
+	}
+
+	public static boolean hasSettledBodyWings(AvatarRenderState state) {
+		MorphRenderData data = state.getData(MorphRenderData.KEY);
+		if (data == null || data.isTransitioning()) {
+			return false;
+		}
+		Identifier id = data.state().formId().orElse(null);
+		if (id == null) {
+			return false;
+		}
+		MorphForm form = MorphFormRegistry.get(id);
+		return form != null && form.type() == MorphForm.FormType.ELYTRA;
 	}
 
 	public static float getShadowRadius(AvatarRenderState state, float originalRadius) {
@@ -137,7 +163,7 @@ public final class MorphRenderDispatcher {
 			// 2. Check active Jelly Landing squash (F5)
 			if (cfg.landingSquash && data.landingSquashStartTick() >= 0L) {
 				float landElapsed = (data.clientGameTime() - data.landingSquashStartTick()) + data.partialTick();
-				if (landElapsed >= 0.0f && landElapsed < 14.0f) {
+				if (landElapsed >= 0.0f && landElapsed < FluidSpringSolver.LANDING_DURATION_TICKS) {
 					FluidSpringSolver.FluidFrame frame = FluidSpringSolver.evaluateLandingSquash(
 							landElapsed, data.landingImpactSpeed(), FluidSpringSolver.FluidParams.fromConfig(cfg));
 					if (frame.active()) {
@@ -167,6 +193,10 @@ public final class MorphRenderDispatcher {
 			}
 			MorphForm form = MorphFormRegistry.get(settledId);
 			if (form == null) {
+				return false;
+			}
+			if (form.type() == MorphForm.FormType.ELYTRA) {
+				// Let vanilla AvatarRenderer draw the player naturally + SkinWingsLayer on back
 				return false;
 			}
 			boolean rendered = renderSettledForm(state, data, form, poseStack, collector, camera, overlayCoords, baseTint);
@@ -215,7 +245,15 @@ public final class MorphRenderDispatcher {
 			poseStack.scale(xz, s, xz);
 			if (activeId != null) {
 				MorphForm form = MorphFormRegistry.get(activeId);
-				if (form != null) {
+				if (form != null && form.type() == MorphForm.FormType.ELYTRA && rawModel instanceof PlayerModel playerModel) {
+					captureHumanWithWingsIntoBuffer(state, data, playerModel, overlayCoords, data.entry().newQuadBuffer());
+					data.entry().newQuadBuffer().submitDeformed(
+							poseStack, collector,
+							FluidSpringSolver.FluidFrame.REST, sharedBlobBounds,
+							1, data.resolvedSkin().palette().primary(),
+							1.0f, state.lightCoords, overlayCoords
+					);
+				} else if (form != null) {
 					renderSettledForm(state, data, form, poseStack, collector, camera, overlayCoords, baseTint);
 				}
 			} else if (rawModel instanceof PlayerModel playerModel) {
@@ -275,7 +313,7 @@ public final class MorphRenderDispatcher {
 			if (form == null) {
 				return;
 			}
-			captureFormIntoBuffer(state, data, form, usePreviousVariant, buffer, camera, overlayCoords, baseTint);
+			captureFormIntoBuffer(state, data, form, usePreviousVariant, rawModel, buffer, camera, overlayCoords, baseTint);
 		}
 
 		if (buffer.quadCount() == 0) {
@@ -308,16 +346,43 @@ public final class MorphRenderDispatcher {
 			int overlayCoords,
 			CapturedQuadBuffer buffer
 	) {
+		PoseStack captureStack = buildPlayerCaptureStack();
+		playerModel.setupAnim(state);
+		VertexConsumer vc = buffer.beginBatch(RenderTypes.entityTranslucent(state.skin.body().texturePath()));
+		playerModel.renderToBuffer(captureStack, vc, state.lightCoords, overlayCoords, -1);
+		buffer.endBatch();
+	}
+
+	private static void captureHumanWithWingsIntoBuffer(
+			AvatarRenderState state,
+			MorphRenderData data,
+			PlayerModel playerModel,
+			int overlayCoords,
+			CapturedQuadBuffer buffer
+	) {
+		PoseStack captureStack = buildPlayerCaptureStack();
+		playerModel.setupAnim(state);
+		VertexConsumer vc = buffer.beginBatch(RenderTypes.entityTranslucent(state.skin.body().texturePath()));
+		playerModel.renderToBuffer(captureStack, vc, state.lightCoords, overlayCoords, -1);
+		buffer.endBatch();
+
+		SkinWingsLayer.captureWingsAlignedToBody(
+				state,
+				playerModel,
+				captureStack,
+				data.resolvedSkin().palette(),
+				buffer,
+				overlayCoords
+		);
+	}
+
+	private static PoseStack buildPlayerCaptureStack() {
 		PoseStack captureStack = new PoseStack();
 		// Align PlayerModel (Y-down, -Z face, 0.9375 scale) into feet-at-origin Y-up +Z-forward frame
 		captureStack.rotateDegrees(Axis.YP, 180.0F);
 		captureStack.scale(-0.9375F, -0.9375F, 0.9375F);
 		captureStack.translate(0.0F, -1.501F, 0.0F);
-
-		playerModel.setupAnim(state);
-		VertexConsumer vc = buffer.beginBatch(RenderTypes.entityTranslucent(state.skin.body().texturePath()));
-		playerModel.renderToBuffer(captureStack, vc, state.lightCoords, overlayCoords, -1);
-		buffer.endBatch();
+		return captureStack;
 	}
 
 	private static void captureFormIntoBuffer(
@@ -325,6 +390,7 @@ public final class MorphRenderDispatcher {
 			MorphRenderData data,
 			MorphForm form,
 			boolean usePreviousVariant,
+			Object rawModel,
 			CapturedQuadBuffer buffer,
 			CameraRenderState camera,
 			int overlayCoords,
@@ -336,6 +402,11 @@ public final class MorphRenderDispatcher {
 			case BOAT -> {
 				if (!BoatMorphRenderer.captureInto(state, data, form, buffer, overlayCoords, tintColor)) {
 					SkinBlockRenderer.captureInto(state, data, form, buffer, overlayCoords, tintColor);
+				}
+			}
+			case ELYTRA -> {
+				if (rawModel instanceof PlayerModel playerModel) {
+					captureHumanWithWingsIntoBuffer(state, data, playerModel, overlayCoords, buffer);
 				}
 			}
 			case ENTITY -> {
@@ -366,6 +437,7 @@ public final class MorphRenderDispatcher {
 				yield true;
 			}
 			case BOAT -> BoatMorphRenderer.renderSettled(state, data, form, poseStack, collector, overlayCoords, tintColor);
+			case ELYTRA -> false;
 			case ENTITY -> EntityMorphRenderer.renderSettled(state, data, form, poseStack, collector, camera);
 		};
 	}

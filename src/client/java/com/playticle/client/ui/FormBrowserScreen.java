@@ -32,10 +32,8 @@ import java.util.Set;
  */
 public final class FormBrowserScreen extends Screen {
 	private enum Tab {
-		ALL("All"),
-		BUILT_IN("Built-In"),
+		ALL("Forms"),
 		FAVORITES("Favorites"),
-		MOBS("Any Mob"),
 		BLOCKS("Mimic Block");
 
 		final String label;
@@ -93,7 +91,7 @@ public final class FormBrowserScreen extends Screen {
 		this.searchBox = new EditBox(this.font, cx - searchW / 2, 38, searchW, 18, Component.literal("Search"));
 		this.searchBox.setMaxLength(80);
 		this.searchBox.setValue(this.query);
-		this.searchBox.setHint(Component.literal("Search forms, entities, or blocks..."));
+		this.searchBox.setHint(Component.literal("Search forms or mimic blocks..."));
 		this.searchBox.setResponder(text -> {
 			this.query = text;
 			this.scrollOffset = 0;
@@ -143,22 +141,14 @@ public final class FormBrowserScreen extends Screen {
 	private void rebuildEntries() {
 		filtered.clear();
 		String q = query.trim().toLowerCase(Locale.ROOT);
-		Set<Identifier> addedIds = new LinkedHashSet<>();
 
 		switch (activeTab) {
-			case BUILT_IN -> {
-				for (MorphForm form : MorphFormRegistry.allRegisteredForms()) {
-					if (!MorphFormRegistry.isAllowed(form.id())) continue;
-					String var = form.type() == MorphForm.FormType.BLOCK_MIMIC ? MimicBlockHelper.NEARBY_TOKEN : null;
-					addIfMatches(form, var, form.displayName(), form.id().toString(), q);
-				}
-			}
 			case FAVORITES -> {
 				for (String raw : PlayticleConfig.get().favorites) {
 					MorphUiHelper.FavoriteSpec spec = MorphUiHelper.FavoriteSpec.parse(raw);
 					if (spec == null || !MorphFormRegistry.isAllowed(spec.formId())) continue;
 					MorphForm form = MorphFormRegistry.get(spec.formId());
-					if (form == null) continue;
+					if (form == null || form.type() == MorphForm.FormType.ENTITY) continue;
 					String title = spec.variantParam() != null && form.type() == MorphForm.FormType.BLOCK_MIMIC
 							? blockDisplayTitle(spec.variantParam())
 							: form.displayName();
@@ -166,7 +156,6 @@ public final class FormBrowserScreen extends Screen {
 					addIfMatches(form, spec.variantParam(), title, sub, q);
 				}
 			}
-			case MOBS -> addAllAllowedMobs(addedIds, q);
 			case BLOCKS -> {
 				MorphForm mimicForm = MorphFormRegistry.get(MorphFormRegistry.MIMIC_BLOCK_ID);
 				if (mimicForm != null) {
@@ -188,29 +177,13 @@ public final class FormBrowserScreen extends Screen {
 			}
 			case ALL -> {
 				for (MorphForm form : MorphFormRegistry.allRegisteredForms()) {
-					if (!MorphFormRegistry.isAllowed(form.id())) continue;
-					addedIds.add(form.id());
-					addedIds.add(form.target());
+					if (form.type() == MorphForm.FormType.ENTITY || !MorphFormRegistry.isAllowed(form.id())) continue;
 					String var = form.type() == MorphForm.FormType.BLOCK_MIMIC ? MimicBlockHelper.NEARBY_TOKEN : null;
 					addIfMatches(form, var, form.displayName(), form.id().toString(), q);
 				}
-				addAllAllowedMobs(addedIds, q);
 			}
 		}
 		clampScroll();
-	}
-
-	private void addAllAllowedMobs(Set<Identifier> skipIds, String q) {
-		List<Identifier> ids = MorphFormRegistry.listAutocompleteIds().stream()
-				.filter(id -> !skipIds.contains(id))
-				.sorted(Comparator.comparing(Identifier::toString))
-				.toList();
-		for (Identifier id : ids) {
-			MorphForm form = MorphFormRegistry.get(id);
-			if (form != null && form.type() == MorphForm.FormType.ENTITY) {
-				addIfMatches(form, null, form.displayName(), form.target().toString(), q);
-			}
-		}
 	}
 
 	private void addIfMatches(MorphForm form, @Nullable String variantParam, String title, String subtitle, String q) {

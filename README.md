@@ -27,19 +27,21 @@ Playticle is a Minecraft Java Edition **26.3** (Java 25, Fabric) morph mod featu
 ## Implemented Features
 
 - **F1 — Fluid Morph Engine**: Active-deformation LOD (`maxDeformedPlayers`, `lodDistance`), `reducedMotion` option, zero-allocation reusable quad tessellators (`CapturedQuadBuffer`), and live `/playticle debug fluid` tuning preview.
-- **F2 — Boat**: Recolored vanilla oak boat (`ModelLayers.OAK_BOAT`), crisp bow face decal, paddle animation, water bobbing, water-surface buoyancy, boat hitbox (`1.375 x 0.5625`), and opt-in water speed boost (off by default).
-- **F3 — Animals & Any LivingEntity**:
-  - Data-driven built-in animal forms (`cow`, `pig`, `chicken`, `sheep`, `wolf`, `cat`, `fox`, `horse`, `rabbit`).
-  - Generic morph path driving a client-side dummy `LivingEntity` through `EntityRenderDispatcher` with palette-recolored textures, baked or head-bone face decals (`ModelPart.visit`), runtime crash blacklisting, allow/deny entity tags (`playticle:morph_allow` / `playticle:morph_deny`), and optional footstep/ambient sounds.
+- **F2 — Boat**: Recolored vanilla oak boat (`ModelLayers.OAK_BOAT`), crisp bow face decal, paddle animation, water bobbing, water-surface buoyancy, boat hitbox (`1.375 x 0.5625`), vanilla-equivalent boat cruising speed on water (`~8.0 m/s`), and optional extra water speed boost toggle.
+- **F3 — Animals & LivingEntity Crosshair Morph**:
+  - Data-driven built-in animal forms (`cow`, `pig`, `chicken`, `sheep`, `wolf`, `cat`, `fox`, `horse`, `rabbit`) plus generic *"morph into any mob"* support via a **dedicated crosshair keybind (`V`)**: entities/animals do **not** appear in menus and can only be morphed by aiming your crosshair directly at the creature in-world.
+  - Generic path drives a client-side dummy `LivingEntity` through `EntityRenderDispatcher` with palette-recolored textures, baked or head-bone face decals (`ModelPart.visit`), runtime crash blacklisting, allow/deny entity tags (`playticle:morph_allow` / `playticle:morph_deny`), and optional footstep/ambient sounds.
 - **F4 — Blocks**:
   - **Skin Block**: Procedural `16x16` or `32x32` textured block derived from the player's `SkinPalette` with their face on the front.
   - **Mimic Block**: Disguise as any chosen vanilla block (`/playticle mimic <block>`) or auto-pick the block under/around you (`/playticle mimic nearby`). Optional visual-only **Solidify** snaps rotation to the 90° block grid after standing still (~1s) with a soft placement sound — never places real world blocks.
-- **F5 — Jelly Landing**: Client-only rubber squash-and-rebound when any rendered player (human or morphed, local or remote) lands above `landingVelocityThreshold`.
-- **F7 — Controls, UI & Real-Time Rules**:
-  - Hold `G` (configurable): Adaptive-skin **Radial Menu** (release over slice to morph, release in center to cancel, click center to unmorph).
+- **F5 — Slime Landing & Fall Immunity**: Client-side slime-style melt/splat landing (`26` ticks): dropping from heights flattens & melts the player's body wide like a slime puddle before elastically reforming with spring overshoot, paired with **Survival fall damage immunity** while slime landing cushion is active (`slimeLandingNoFallDamage: true`).
+- **F7 & F8 — Body Wings (Elytra), Controls & UI**:
+  - **Body Wings (`playticle:elytra`)**: Stretchable skin-palette wings grown directly from your back/shoulders (`SkinWingsModel` + `SkinWingsLayer`) — deforming cleanly during transitions & slime landings — with full vanilla Elytra flight parity (jump mid-air to glide, firework rocket boost, `0.6x0.6` flight hitbox).
+  - Hold `G` (configurable): Adaptive-skin **Radial Menu** featuring structural forms (`Skin Block`, `Body Wings (Elytra)`, `Boat`, `Mimic Nearby`), release over slice to morph, release in center to cancel, click center to unmorph.
+  - **`V` (Crosshair Target Keybind)**: Morph into the `LivingEntity` directly under your crosshair (inactive when not aiming at a valid creature).
   - `H`: Instant **Unmorph** back to human.
   - `J`: **Cycle Favorites** (`PlayticleConfig.favorites`).
-  - **Form Browser**: Searchable grid across Built-In, Favorites, Any Mob, and Mimic Block (with favorite stars and **Mimic Nearby**).
+  - **Form Browser**: Searchable grid across `Forms`, `Favorites`, and `Mimic Block` (with favorite stars and **Mimic Nearby** — entities excluded by design).
   - **In-Game & Mod Menu Config**: Editable Fluid Engine, visual, sound, and gameplay rule toggles (Mod Menu is optional — never required).
 
 ---
@@ -65,7 +67,7 @@ Add datapack forms under `data/<namespace>/playticle/forms/<name>.json`:
 
 ```json
 {
-  "type": "entity | block_skin | block_mimic | boat",
+  "type": "entity | block_skin | block_mimic | boat | elytra",
   "target": "minecraft:cow",
   "display_name": "Cow",
   "dimensions": { "width": 0.9, "height": 1.4, "eye_height": 1.3 },

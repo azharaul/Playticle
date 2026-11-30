@@ -44,7 +44,8 @@ public final class PlayticleConfig {
 	public boolean gameplayAbilities = false;
 	public boolean boatWaterSpeedBoost = false;
 	public boolean landingSquash = true;
-	public float landingVelocityThreshold = 0.35f;
+	public boolean slimeLandingNoFallDamage = true;
+	public float landingVelocityThreshold = 0.30f;
 	public boolean solidifyEnabled = true;
 	public int solidifyAfterTicks = 20;
 
@@ -65,8 +66,9 @@ public final class PlayticleConfig {
 	public List<String> disableFaceForms = new ArrayList<>();
 	public List<String> favorites = new ArrayList<>(List.of(
 			"playticle:skin_block",
-			"playticle:cow",
-			"playticle:boat"
+			"playticle:elytra",
+			"playticle:boat",
+			"playticle:mimic_block|nearby"
 	));
 
 	public static PlayticleConfig get() {

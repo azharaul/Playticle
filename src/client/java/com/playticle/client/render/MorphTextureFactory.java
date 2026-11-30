@@ -122,6 +122,14 @@ public final class MorphTextureFactory {
 		return id;
 	}
 
+	public Identifier getOrGenerateBodyWingsTexture(SkinPalette palette) {
+		Identifier id = buildId(palette.hash(), "body_wings");
+		if (!uploaded.containsKey(id)) {
+			uploadOnRenderThread(palette.hash(), id, 32, 32, SkinTextureGenerator.generateBodyWingsTexture(palette));
+		}
+		return id;
+	}
+
 	public Identifier getOrGenerateSkinBlockFace(
 			SkinPalette palette,
 			int resolution,

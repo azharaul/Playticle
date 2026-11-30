@@ -1,5 +1,6 @@
 package com.playticle.client.render;
 
+import com.playticle.client.fluid.FluidSpringSolver;
 import com.playticle.client.morph.ClientMorphTracker;
 import com.playticle.morph.MorphState;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
@@ -84,6 +85,8 @@ public record MorphRenderData(
 	}
 
 	public boolean hasActiveMorphOrTransition() {
-		return state.isMorphed() || isTransitioning() || (landingSquashStartTick >= 0L && (clientGameTime - landingSquashStartTick) < 14L);
+		return state.isMorphed()
+				|| isTransitioning()
+				|| (landingSquashStartTick >= 0L && (clientGameTime - landingSquashStartTick) < FluidSpringSolver.LANDING_DURATION_TICKS);
 	}
 }

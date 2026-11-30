@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.playticle.PlayticleMod;
 import com.playticle.client.fluid.ClientFluidDebugManager;
 import com.playticle.client.morph.ClientMorphTracker;
+import com.playticle.client.morph.MorphTargetRaycaster;
 import com.playticle.client.render.ClientSkinResolver;
 import com.playticle.client.render.MorphRenderDispatcher;
 import com.playticle.client.render.MorphTextureFactory;
@@ -15,6 +16,7 @@ import com.playticle.morph.MorphFormRegistry;
 import com.playticle.net.DebugFluidPayload;
 import com.playticle.net.MorphUpdatePayload;
 import com.playticle.net.OpenDebugPalettePayload;
+import com.playticle.net.RequestMorphTargetEntityPayload;
 import com.playticle.net.RequestUnmorphPayload;
 import com.playticle.net.SyncFormsPayload;
 import net.fabricmc.api.ClientModInitializer;
@@ -28,8 +30,10 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.fabricmc.fabric.api.resource.v1.reloader.SimpleReloadListener;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 
@@ -39,6 +43,7 @@ public class PlayticleClientMod implements ClientModInitializer {
 	public static KeyMapping radialMenuKey;
 	public static KeyMapping unmorphKey;
 	public static KeyMapping cycleFavoriteKey;
+	public static KeyMapping morphTargetKey;
 
 	private static MorphTextureFactory textureFactory;
 	private static ClientSkinResolver skinResolver;
@@ -63,6 +68,12 @@ public class PlayticleClientMod implements ClientModInitializer {
 				"key.playticle.cycle_favorite",
 				InputConstants.Type.KEYBOARD,
 				InputConstants.KEY_J,
+				KEY_CATEGORY
+		));
+		morphTargetKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+				"key.playticle.morph_target",
+				InputConstants.Type.KEYBOARD,
+				InputConstants.KEY_V,
 				KEY_CATEGORY
 		));
 
@@ -92,6 +103,7 @@ public class PlayticleClientMod implements ClientModInitializer {
 
 		LevelRenderEvents.START_MAIN.register(ctx -> ClientMorphTracker.beginRenderFrame());
 		HudElementRegistry.addLast(PlayticleMod.id("fluid_debug_hud"), ClientFluidDebugManager::extractHudOverlay);
+		HudElementRegistry.addLast(PlayticleMod.id("crosshair_target_hud"), PlayticleClientMod::extractCrosshairTargetHud);
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			if (client.level != null) {
@@ -107,6 +119,16 @@ public class PlayticleClientMod implements ClientModInitializer {
 					}
 					if (openRadial) {
 						client.gui.setScreen(new RadialMenuScreen());
+					}
+					while (morphTargetKey.consumeClick()) {
+						MorphTargetRaycaster.CrosshairTarget target = MorphTargetRaycaster.findCrosshairTarget(client, 16.0);
+						if (target != null) {
+							ClientPlayNetworking.send(new RequestMorphTargetEntityPayload(target.entity().getId()));
+						}
+					}
+				} else {
+					while (morphTargetKey.consumeClick()) {
+						// Ignore crosshair morph clicks while a screen is open
 					}
 				}
 				while (unmorphKey.consumeClick()) {
@@ -151,6 +173,23 @@ public class PlayticleClientMod implements ClientModInitializer {
 
 		ClientPlayNetworking.registerGlobalReceiver(SyncFormsPayload.TYPE, (payload, context) ->
 				context.client().execute(() -> MorphFormRegistry.applySyncedForms(payload.forms())));
+	}
+
+	private static void extractCrosshairTargetHud(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null || mc.level == null || mc.gui.screen() != null) {
+			return;
+		}
+		MorphTargetRaycaster.CrosshairTarget target = MorphTargetRaycaster.findCrosshairTarget(mc, 16.0);
+		if (target == null) {
+			return;
+		}
+		String keyLabel = morphTargetKey.getTranslatedKeyMessage().getString();
+		String text = "[" + keyLabel + "] Morph: " + target.displayName();
+		int cx = graphics.guiWidth() / 2;
+		int y = graphics.guiHeight() / 2 + 16;
+		int color = (skinResolver.resolvePlayer(mc.player).palette().highlight() & 0x00FFFFFF) | 0xFF000000;
+		graphics.centeredText(mc.font, text, cx, y, color);
 	}
 
 	public static MorphTextureFactory textureFactory() {

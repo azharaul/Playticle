@@ -106,6 +106,25 @@ class MorphStateAndFormTest {
 		assertEquals(MorphForm.FaceMode.NONE, mimic.face().mode());
 		assertEquals(1.0f, mimic.dimensions().width(), 1e-4f);
 		assertEquals(1.0f, mimic.dimensions().height(), 1e-4f);
+
+		String elytraJson = """
+				{
+				  "type": "elytra",
+				  "target": "playticle:elytra",
+				  "dimensions": { "width": 0.6, "height": 1.8, "eye_height": 1.62 },
+				  "face": { "mode": "none", "anchor": "head", "uv": [0, 0, 8, 8], "offset": [0, 0, 0] },
+				  "recolor": "gradient_map",
+				  "abilities": ["glide"]
+				}
+				""";
+		MorphForm elytra = MorphForm.fromJson(
+				Identifier.fromNamespaceAndPath("playticle", "elytra"),
+				JsonParser.parseString(elytraJson).getAsJsonObject()
+		);
+		assertEquals(MorphForm.FormType.ELYTRA, elytra.type());
+		assertEquals(0.6f, elytra.dimensions().width(), 1e-4f);
+		assertEquals(1.8f, elytra.dimensions().height(), 1e-4f);
+		assertEquals(1.62f, elytra.dimensions().eyeHeight(), 1e-4f);
 	}
 
 	@Test

@@ -30,11 +30,17 @@ public final class PlayticleNetworking {
 
 		// C2S
 		PayloadTypeRegistry.serverboundPlay().register(RequestMorphPayload.TYPE, RequestMorphPayload.STREAM_CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(RequestMorphTargetEntityPayload.TYPE, RequestMorphTargetEntityPayload.STREAM_CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(RequestUnmorphPayload.TYPE, RequestUnmorphPayload.STREAM_CODEC);
 
 		ServerPlayNetworking.registerGlobalReceiver(RequestMorphPayload.TYPE, (payload, context) ->
 				context.server().execute(() ->
 						MorphManager.handleClientRequestMorph(context.player(), payload.formId(), payload.variantParam().orElse(null))
+				));
+
+		ServerPlayNetworking.registerGlobalReceiver(RequestMorphTargetEntityPayload.TYPE, (payload, context) ->
+				context.server().execute(() ->
+						MorphManager.handleClientRequestMorphTargetEntity(context.player(), payload.entityId())
 				));
 
 		ServerPlayNetworking.registerGlobalReceiver(RequestUnmorphPayload.TYPE, (payload, context) ->

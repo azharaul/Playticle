@@ -42,6 +42,7 @@ public final class MorphFormRegistry {
 	public static final Identifier SKIN_BLOCK_ID = PlayticleMod.id("skin_block");
 	public static final Identifier MIMIC_BLOCK_ID = PlayticleMod.id("mimic_block");
 	public static final Identifier BOAT_ID = PlayticleMod.id("boat");
+	public static final Identifier ELYTRA_ID = PlayticleMod.id("elytra");
 	public static final TagKey<EntityType<?>> MORPH_DENY_TAG = TagKey.create(Registries.ENTITY_TYPE, PlayticleMod.id("morph_deny"));
 	public static final TagKey<EntityType<?>> MORPH_ALLOW_TAG = TagKey.create(Registries.ENTITY_TYPE, PlayticleMod.id("morph_allow"));
 	private static final String FORMS_FOLDER = "playticle/forms";
@@ -227,6 +228,24 @@ public final class MorphFormRegistry {
 
 	public static void blacklistRuntime(Identifier entityId) {
 		RUNTIME_BLACKLIST.add(entityId);
+	}
+
+	/**
+	 * Resolves the preferred morph form ID for an existing in-world entity type
+	 * (preferring a matching built-in datapack form such as {@code playticle:cow} over the generic path).
+	 */
+	public static @Nullable Identifier findFormIdForEntityType(Identifier entityTypeId) {
+		for (MorphForm form : allRegisteredForms()) {
+			if (form.type() == MorphForm.FormType.ENTITY && form.target().equals(entityTypeId)) {
+				if (isAllowed(form.id())) {
+					return form.id();
+				}
+			}
+		}
+		if (isAllowed(entityTypeId)) {
+			return entityTypeId;
+		}
+		return null;
 	}
 
 	public static Collection<Identifier> listAutocompleteIds() {

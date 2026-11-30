@@ -54,6 +54,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
 /**
@@ -64,6 +65,7 @@ import java.util.function.Function;
  */
 public final class EntityMorphRenderer {
 	private static final Map<Identifier, @Nullable LivingEntity> DUMMY_CACHE = new HashMap<>();
+	private static final AtomicInteger NEXT_DUMMY_ID = new AtomicInteger(-920001);
 
 	private EntityMorphRenderer() {}
 
@@ -163,6 +165,7 @@ public final class EntityMorphRenderer {
 		try {
 			Entity created = opt.get().create(level, EntitySpawnReason.LOAD);
 			if (created instanceof LivingEntity living) {
+				living.setId(NEXT_DUMMY_ID.getAndDecrement());
 				DUMMY_CACHE.put(entityId, living);
 				return living;
 			}

@@ -185,7 +185,8 @@ public final class ClientMorphTracker {
 		if (now % 40L == 0L && !ENTRIES.isEmpty()) {
 			ENTRIES.entrySet().removeIf(e -> {
 				Entry val = e.getValue();
-				boolean activeSquash = val.landingSquashStartTick >= 0L && (now - val.landingSquashStartTick) < 20L;
+				boolean activeSquash = val.landingSquashStartTick >= 0L
+						&& (now - val.landingSquashStartTick) < (FluidSpringSolver.LANDING_DURATION_TICKS + 4L);
 				return !val.state.isMorphed() && !activeSquash && level.getPlayerByUUID(e.getKey()) == null;
 			});
 		}
@@ -211,11 +212,11 @@ public final class ClientMorphTracker {
 		entry.lastY = py;
 		entry.lastZ = pz;
 
-		tickLandingSquash(player, entry, now, dy, cfg);
+		tickLandingSquash(level, player, entry, now, dy, cfg);
 		tickSolidify(level, player, entry, now, dx, dy, dz, cfg);
 	}
 
-	private static void tickLandingSquash(Player player, Entry entry, long now, double dy, PlayticleConfig cfg) {
+	private static void tickLandingSquash(ClientLevel level, Player player, Entry entry, long now, double dy, PlayticleConfig cfg) {
 		boolean grounded = player.onGround();
 		boolean exempt = player.isInWater()
 				|| player.isInLava()
@@ -230,7 +231,7 @@ public final class ClientMorphTracker {
 			} else {
 				double downSpeed = Math.max(-dy, -player.getDeltaMovement().y);
 				if (downSpeed > 0.04) {
-					entry.airDownSpeed = Math.max(downSpeed, entry.airDownSpeed * 0.85);
+					entry.airDownSpeed = Math.max(downSpeed, entry.airDownSpeed * 0.88);
 				} else if (dy > 0.04) {
 					entry.airDownSpeed *= 0.5;
 				}
@@ -241,6 +242,13 @@ public final class ClientMorphTracker {
 				if (rawImpact > cfg.landingVelocityThreshold) {
 					float normalized = FluidSpringSolver.normalizeLandingImpact(rawImpact, cfg.landingVelocityThreshold);
 					entry.triggerLandingSquash(now, normalized);
+					level.playLocalSound(
+							player,
+							SoundEvents.SLIME_SQUISH,
+							SoundSource.PLAYERS,
+							0.40f + 0.35f * normalized,
+							0.78f - 0.14f * normalized
+					);
 				}
 			}
 			entry.airDownSpeed = 0.0;

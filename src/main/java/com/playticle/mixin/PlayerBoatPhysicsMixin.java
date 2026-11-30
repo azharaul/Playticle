@@ -8,6 +8,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -18,8 +19,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Gives Boat morphs realistic water-surface floating, prevents swim-pose nose-dives,
- * and enables optional (default-off) water speed boosting.
+ * Gives Boat morphs full vanilla Minecraft boat cruising speed on water, smooth surface buoyancy,
+ * and prevents sprint-swim nose-dive poses while floating.
  */
 @Mixin(Player.class)
 public abstract class PlayerBoatPhysicsMixin extends LivingEntity {
@@ -35,23 +36,8 @@ public abstract class PlayerBoatPhysicsMixin extends LivingEntity {
 		}
 	}
 
-	@Inject(method = "travel", at = @At("HEAD"))
-	private void playticle$boatWaterBoost(Vec3 input, CallbackInfo ci) {
-		Player self = (Player) (Object) this;
-		if (!playticle$shouldApplyBoatPhysics(self)) {
-			return;
-		}
-		if (self.isInWater()) {
-			self.setSwimming(false);
-			PlayticleConfig cfg = PlayticleConfig.get();
-			if (cfg.gameplayAbilities && cfg.boatWaterSpeedBoost && input.horizontalDistanceSqr() > 1.0E-4) {
-				self.moveRelative(0.042f, new Vec3(input.x, 0.0, input.z));
-			}
-		}
-	}
-
-	@Inject(method = "travel", at = @At("TAIL"))
-	private void playticle$boatBuoyancy(Vec3 input, CallbackInfo ci) {
+	@Inject(method = "travel", at = @At("HEAD"), cancellable = true)
+	private void playticle$boatWaterTravel(Vec3 input, CallbackInfo ci) {
 		Player self = (Player) (Object) this;
 		if (!playticle$shouldApplyBoatPhysics(self) || !self.isInWater()) {
 			return;
@@ -61,19 +47,36 @@ public abstract class PlayerBoatPhysicsMixin extends LivingEntity {
 			return;
 		}
 
+		self.setSwimming(false);
+
+		PlayticleConfig cfg = PlayticleConfig.get();
+		// Vanilla Minecraft boats reach ~8.0 m/s (~0.40 b/tick) with 0.044 acceleration and 0.90 water glide friction
+		float forwardAccel = (cfg.gameplayAbilities && cfg.boatWaterSpeedBoost) ? 0.064f : 0.044f;
+		float strafeScale = 0.75f;
+		if (input.horizontalDistanceSqr() > 1.0E-4) {
+			float speed = input.z >= 0.0 ? forwardAccel : forwardAccel * 0.55f;
+			self.moveRelative(speed, new Vec3(input.x * strafeScale, 0.0, input.z));
+		}
+
 		double targetSubmersion = 0.14;
 		Vec3 dm = self.getDeltaMovement();
 		double vy = dm.y;
-		if (this.jumping && waterHeight <= 0.30) {
-			vy = Math.max(vy, 0.36);
+		if (this.jumping && waterHeight <= 0.34) {
+			vy = 0.38;
 		} else if (waterHeight > targetSubmersion) {
-			double lift = Math.min(0.22, (waterHeight - targetSubmersion) * 0.44 + 0.032);
+			double lift = Math.min(0.24, (waterHeight - targetSubmersion) * 0.48 + 0.035);
 			vy = Math.max(vy * 0.45, lift);
 		} else if (vy < 0.0) {
-			// Rest near the surface without sinking
-			vy = Math.max(vy, -0.015);
+			vy = Math.max(vy * 0.6 - 0.008, -0.015);
 		}
+
 		self.setDeltaMovement(dm.x, vy, dm.z);
+		self.move(MoverType.SELF, self.getDeltaMovement());
+
+		Vec3 after = self.getDeltaMovement();
+		self.setDeltaMovement(after.x * 0.90, after.y * 0.85, after.z * 0.90);
+		self.calculateEntityAnimation(false);
+		ci.cancel();
 	}
 
 	@Unique

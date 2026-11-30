@@ -31,7 +31,8 @@ public record MorphForm(
 		ENTITY("entity"),
 		BLOCK_SKIN("block_skin"),
 		BLOCK_MIMIC("block_mimic"),
-		BOAT("boat");
+		BOAT("boat"),
+		ELYTRA("elytra");
 
 		private final String serialized;
 
@@ -49,6 +50,7 @@ public record MorphForm(
 				case "block_skin" -> BLOCK_SKIN;
 				case "block_mimic" -> BLOCK_MIMIC;
 				case "boat" -> BOAT;
+				case "elytra" -> ELYTRA;
 				default -> ENTITY;
 			};
 		}

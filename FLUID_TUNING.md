@@ -59,8 +59,9 @@ Every parameter below lives in `config/playticle.json` and can also be adjusted 
 | `tessellation` | `4` | `2..6` | Per-quad `NxN` grid subdivision (`4` = `16` sub-quads per model quad). Higher makes rounded silhouettes smoother at slightly higher vertex cost. |
 | `maxDeformedPlayers` | `16` | `1..64` | Hard per-frame cap on fully tessellated deformed players (players past cap fall back to LOD volume-preserving scale). |
 | `lodDistance` | `32.0` | `8.0..128.0` | Max distance in blocks for full NxN tessellation before switching to lightweight scale-spring LOD. |
-| `landingSquash` | `true` | `true / false` | Enables F5 rubber squash-and-rebound on landing impacts. |
-| `landingVelocityThreshold` | `0.35` | `0.10..2.0` | Minimum downward speed (`blocks/tick`) required to trigger landing squash (`~3+` block falls). |
+| `landingSquash` | `true` | `true / false` | Enables F5 slime-style melt/splat & elastic rebound on landing impacts (`26` ticks). |
+| `slimeLandingNoFallDamage` | `true` | `true / false` | Grants Survival/Adventure fall damage immunity while slime landing cushion is enabled. |
+| `landingVelocityThreshold` | `0.30` | `0.10..2.0` | Minimum downward speed (`blocks/tick`) required to trigger slime landing splat (`~2.5+` block drops). |
 
 ---
 

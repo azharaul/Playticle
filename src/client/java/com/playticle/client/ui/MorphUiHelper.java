@@ -120,6 +120,11 @@ public final class MorphUiHelper {
 				}
 			}
 			case BOAT -> graphics.fakeItem(new ItemStack(Items.OAK_BOAT), x, y);
+			case ELYTRA -> {
+				Identifier wingsTex = PlayticleClientMod.textureFactory().getOrGenerateBodyWingsTexture(palette);
+				graphics.fill(x - 1, y - 1, x + 17, y + 17, argbWithAlpha(palette.primary(), 160));
+				graphics.blit(RenderPipelines.GUI_TEXTURED, wingsTex, x, y, 0.0f, 0.0f, 16, 16, 32, 32, 32, 32);
+			}
 			case ENTITY -> {
 				Optional<EntityType<?>> typeOpt = BuiltInRegistries.ENTITY_TYPE.getOptional(form.target());
 				ItemStack egg = typeOpt
@@ -180,7 +185,13 @@ public final class MorphUiHelper {
 		}
 		List<FavoriteSpec> valid = PlayticleConfig.get().favorites.stream()
 				.map(FavoriteSpec::parse)
-				.filter(spec -> spec != null && MorphFormRegistry.isAllowed(spec.formId()))
+				.filter(spec -> {
+					if (spec == null || !MorphFormRegistry.isAllowed(spec.formId())) {
+						return false;
+					}
+					MorphForm f = MorphFormRegistry.get(spec.formId());
+					return f != null && f.type() != MorphForm.FormType.ENTITY;
+				})
 				.toList();
 		if (valid.isEmpty()) {
 			mc.player.sendOverlayMessage(Component.literal("Playticle: No favorites configured"));

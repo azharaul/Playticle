@@ -17,8 +17,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -143,7 +146,39 @@ public final class MorphManager {
 			player.sendOverlayMessage(Component.literal("You do not have permission to morph."));
 			return false;
 		}
+		MorphForm form = MorphFormRegistry.get(formId);
+		if (form == null || form.type() == MorphForm.FormType.ENTITY) {
+			player.sendOverlayMessage(Component.literal("Aim your crosshair at a creature to morph into it."));
+			return false;
+		}
 		return morphPlayer(player, formId, variantParam, true, true);
+	}
+
+	public static boolean handleClientRequestMorphTargetEntity(ServerPlayer player, int targetEntityId) {
+		long nowMs = System.currentTimeMillis();
+		Long prevMs = LAST_REQUEST_MS.put(player.getUUID(), nowMs);
+		if (prevMs != null && nowMs - prevMs < MIN_REQUEST_INTERVAL_MS) {
+			return false;
+		}
+		if (!player.checkPermission(PlayticleMod.id("morph"), PermissionLevel.ALL)) {
+			player.sendOverlayMessage(Component.literal("You do not have permission to morph."));
+			return false;
+		}
+		Entity target = player.level().getEntity(targetEntityId);
+		if (!(target instanceof LivingEntity living) || target instanceof Player || !living.isAlive()) {
+			return false;
+		}
+		if (living.distanceToSqr(player) > 24.0 * 24.0) {
+			player.sendOverlayMessage(Component.literal("Target creature is too far away."));
+			return false;
+		}
+		Identifier entityTypeId = BuiltInRegistries.ENTITY_TYPE.getKey(living.getType());
+		Identifier resolvedFormId = MorphFormRegistry.findFormIdForEntityType(entityTypeId);
+		if (resolvedFormId == null) {
+			player.sendOverlayMessage(Component.literal("Cannot morph into " + living.getType().getDescription().getString()));
+			return false;
+		}
+		return morphPlayer(player, resolvedFormId, null, true, true);
 	}
 
 	public static boolean handleClientRequestUnmorph(ServerPlayer player) {
@@ -336,6 +371,15 @@ public final class MorphManager {
 		float w = form.dimensions().width();
 		float h = form.dimensions().height();
 		float eye = form.dimensions().eyeHeight();
+		if (form.type() == MorphForm.FormType.ELYTRA) {
+			if (pose == Pose.CROUCHING) {
+				return EntityDimensions.scalable(0.6f, 1.5f).withEyeHeight(1.27f);
+			}
+			if (pose == Pose.FALL_FLYING || pose == Pose.SWIMMING || pose == Pose.SPIN_ATTACK) {
+				return EntityDimensions.scalable(0.6f, 0.6f).withEyeHeight(0.4f);
+			}
+			return EntityDimensions.scalable(w, h).withEyeHeight(eye);
+		}
 		if (pose == Pose.CROUCHING && form.type() != MorphForm.FormType.BLOCK_SKIN && form.type() != MorphForm.FormType.BLOCK_MIMIC) {
 			h = Math.max(0.25f, h * 0.85f);
 			eye = Math.max(0.15f, eye * 0.85f);
