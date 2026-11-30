@@ -1,5 +1,7 @@
 package com.playticle;
 
+import com.playticle.command.PlayticleCommands;
+import com.playticle.net.PlayticleNetworking;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
@@ -12,6 +14,8 @@ public class PlayticleMod implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		LOGGER.info("Initializing Playticle (Shape. Transform. Survive.)");
+		PlayticleNetworking.registerPayloads();
+		PlayticleCommands.register();
 	}
 
 	public static Identifier id(String path) {
