@@ -1,6 +1,8 @@
 package com.playticle.morph;
 
 import com.google.gson.JsonParser;
+import com.playticle.client.ui.MorphUiHelper;
+import com.playticle.config.PlayticleConfig;
 import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 
@@ -115,5 +117,35 @@ class MorphStateAndFormTest {
 		assertEquals(-180.0f, MimicBlockHelper.snapYawToGrid(-180.0f), 1e-4f);
 		assertEquals(-90.0f, MimicBlockHelper.snapYawToGrid(265.0f), 1e-4f);
 		assertEquals(0.0f, MimicBlockHelper.snapYawToGrid(Float.NaN), 1e-4f);
+	}
+
+	@Test
+	void favoriteSpecAndConfigClampHandleEdgeValues() {
+		MorphUiHelper.FavoriteSpec cow = MorphUiHelper.FavoriteSpec.parse("playticle:cow");
+		assertNotNull(cow);
+		assertEquals(Identifier.fromNamespaceAndPath("playticle", "cow"), cow.formId());
+		assertNull(cow.variantParam());
+		assertEquals("playticle:cow", cow.encode());
+
+		MorphUiHelper.FavoriteSpec block = MorphUiHelper.FavoriteSpec.parse("playticle:mimic_block|minecraft:diamond_block");
+		assertNotNull(block);
+		assertEquals(Identifier.fromNamespaceAndPath("playticle", "mimic_block"), block.formId());
+		assertEquals("minecraft:diamond_block", block.variantParam());
+		assertEquals("playticle:mimic_block|minecraft:diamond_block", block.encode());
+
+		assertNull(MorphUiHelper.FavoriteSpec.parse("   "));
+
+		PlayticleConfig cfg = new PlayticleConfig();
+		cfg.transitionTicks = -5;
+		cfg.tessellation = 99;
+		cfg.skinBlockResolution = 24;
+		cfg.fitFailureMode = "invalid_mode";
+		cfg.blobness = 5.0f;
+		cfg.clamp();
+		assertEquals(4, cfg.transitionTicks);
+		assertEquals(6, cfg.tessellation);
+		assertEquals(16, cfg.skinBlockResolution);
+		assertEquals("nudge", cfg.fitFailureMode);
+		assertEquals(1.0f, cfg.blobness, 1e-5f);
 	}
 }

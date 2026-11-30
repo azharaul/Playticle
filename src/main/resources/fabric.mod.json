@@ -17,6 +17,9 @@
 		],
 		"client": [
 			"com.playticle.client.PlayticleClientMod"
+		],
+		"modmenu": [
+			"com.playticle.client.ui.ModMenuIntegration"
 		]
 	},
 	"mixins": [

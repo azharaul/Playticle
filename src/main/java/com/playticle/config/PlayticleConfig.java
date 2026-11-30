@@ -73,6 +73,12 @@ public final class PlayticleConfig {
 		return instance;
 	}
 
+	public static void applyFrom(PlayticleConfig updated) {
+		updated.clamp();
+		instance = updated;
+		save();
+	}
+
 	public static Path configPath() {
 		return FabricLoader.getInstance().getConfigDir().resolve("playticle.json");
 	}

@@ -7,7 +7,9 @@ import com.playticle.client.morph.ClientMorphTracker;
 import com.playticle.client.render.ClientSkinResolver;
 import com.playticle.client.render.MorphRenderDispatcher;
 import com.playticle.client.render.MorphTextureFactory;
+import com.playticle.client.ui.MorphUiHelper;
 import com.playticle.client.ui.PaletteDebugScreen;
+import com.playticle.client.ui.RadialMenuScreen;
 import com.playticle.config.PlayticleConfig;
 import com.playticle.morph.MorphFormRegistry;
 import com.playticle.net.DebugFluidPayload;
@@ -94,9 +96,26 @@ public class PlayticleClientMod implements ClientModInitializer {
 			if (client.level != null) {
 				ClientMorphTracker.tick(client.level);
 				ClientFluidDebugManager.tick(client);
+				if (client.gui.screen() == null && client.player != null) {
+					boolean openRadial = false;
+					while (radialMenuKey.consumeClick()) {
+						openRadial = true;
+					}
+					if (!openRadial && radialMenuKey.isDown()) {
+						openRadial = true;
+					}
+					if (openRadial) {
+						client.gui.setScreen(new RadialMenuScreen());
+					}
+				}
 				while (unmorphKey.consumeClick()) {
 					if (client.player != null) {
 						ClientPlayNetworking.send(RequestUnmorphPayload.INSTANCE);
+					}
+				}
+				while (cycleFavoriteKey.consumeClick()) {
+					if (client.player != null) {
+						MorphUiHelper.cycleNextFavorite(client);
 					}
 				}
 			}
