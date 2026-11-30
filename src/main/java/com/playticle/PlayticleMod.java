@@ -6,6 +6,7 @@ import com.playticle.morph.MorphAttachments;
 import com.playticle.morph.MorphFormRegistry;
 import com.playticle.morph.MorphManager;
 import com.playticle.net.PlayticleNetworking;
+import com.playticle.shatter.ShatterModule;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
@@ -23,6 +24,7 @@ public class PlayticleMod implements ModInitializer {
 		MorphFormRegistry.registerReloadListener();
 		PlayticleNetworking.registerPayloads();
 		MorphManager.registerEvents();
+		ShatterModule.init();
 		PlayticleCommands.register();
 	}
 

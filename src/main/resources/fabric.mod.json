@@ -24,8 +24,13 @@
 	},
 	"mixins": [
 		"playticle.mixins.json",
+		"playticle.shatter.mixins.json",
 		{
 			"config": "playticle.client.mixins.json",
+			"environment": "client"
+		},
+		{
+			"config": "playticle.shatter.client.mixins.json",
 			"environment": "client"
 		}
 	],

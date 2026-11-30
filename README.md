@@ -2,7 +2,7 @@
 
 *Shape. Transform. Survive.*
 
-Playticle is a Minecraft Java Edition **26.3** (Java 25, Fabric) morph mod featuring a procedural **adaptive skin palette & texture system**, a real-time geometric **Fluid Morph Engine** (**zero particles**, **zero raw OpenGL**, **zero custom core shaders**), built-in animals, generic *"morph into any mob"* support, a floating Boat morph, Skin & Mimic Block morphs, and rubber **Jelly Landing** impacts.
+Playticle is a Minecraft Java Edition **26.3** (Java 25, Fabric) morph mod featuring a procedural **adaptive skin palette & texture system**, a real-time geometric **Fluid Morph Engine** (**zero raw OpenGL**, **zero custom core shaders**), built-in animals, generic *"morph into any mob"* support, a floating Boat morph, Skin & Mimic Block morphs, rubber **Jelly Landing** impacts, and the self-contained **Fall & Break (Skin-Colored Shatter)** module.
 
 ---
 
@@ -34,7 +34,9 @@ Playticle is a Minecraft Java Edition **26.3** (Java 25, Fabric) morph mod featu
 - **F4 — Blocks**:
   - **Skin Block**: Procedural `16x16` or `32x32` textured block derived from the player's `SkinPalette` with their face on the front.
   - **Mimic Block**: Disguise as any chosen vanilla block (`/playticle mimic <block>`) or auto-pick the block under/around you (`/playticle mimic nearby`). Optional visual-only **Solidify** snaps rotation to the 90° block grid after standing still (~1s) with a soft placement sound — never places real world blocks.
-- **F5 — Slime Landing & Fall Immunity**: Client-side slime-style melt/splat landing (`26` ticks): dropping from heights flattens & melts the player's body wide like a slime puddle before elastically reforming with spring overshoot, paired with **Survival fall damage immunity** while slime landing cushion is active (`slimeLandingNoFallDamage: true`).
+- **F5 — Slime Landing & Shatter Fall & Break (`shatter/`)**:
+  - Falls below `shatter.breakFallDistance` (`< 14` blocks): Client-side slime-style melt/splat landing (`26` ticks) with optional Survival fall immunity (`slimeLandingNoFallDamage: true`).
+  - Falls from great heights (`crumbleStartFallDistance = 10`, `breakFallDistance = 14`, visual-only / vanilla fall damage): Self-contained `shatter/` module triggers mid-air surface **Crumble** (`1–4` skin-matched voxels/tick) followed on landing by **Disintegrate → Burst → Linger → Gather (swirling return) → Reform**, plus `fatal=true` death-tilt suppression (`onFallDeath: BREAK`), morphed-form shattering, distance LOD, and `ParticleStatus` scaling. See [SHATTER_TUNING.md](SHATTER_TUNING.md) for all parameters.
 - **F7 & F8 — Body Wings (Elytra), Controls & UI**:
   - **Body Wings (`playticle:elytra`)**: Stretchable skin-palette wings grown directly from your back/shoulders (`SkinWingsModel` + `SkinWingsLayer`) — deforming cleanly during transitions & slime landings — with full vanilla Elytra flight parity (jump mid-air to glide, firework rocket boost, `0.6x0.6` flight hitbox).
   - Hold `G` (configurable): Adaptive-skin **Radial Menu** featuring structural forms (`Skin Block`, `Body Wings (Elytra)`, `Boat`, `Mimic Nearby`), release over slice to morph, release in center to cancel, click center to unmorph.
@@ -58,6 +60,9 @@ Playticle is a Minecraft Java Edition **26.3** (Java 25, Fabric) morph mod featu
 | `/playticle reload` | OP 2 | Reload `config/playticle.json` and re-sync forms |
 | `/playticle debug palette [player]` | All | Open `PaletteDebugScreen` showing OKLab ramp, regions & generated textures |
 | `/playticle debug fluid [from] [to]` / `stop` | All | Live looping fluid transition on you + dummy + HUD telemetry |
+| `/playticle debug shatter [player] [fallDistance] [fatal]` | All | Trigger full Shatter Break preview without falling |
+| `/playticle debug shatter loop` / `stop` | All | Loop Break every 4s at your feet with live HUD telemetry & hot-reload |
+| `/playticle debug crumble` | All | Preview Stage 1 Crumble surface fragments for 5s |
 
 ---
 

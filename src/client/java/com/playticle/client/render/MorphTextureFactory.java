@@ -150,6 +150,20 @@ public final class MorphTextureFactory {
 		return uploaded.get(id);
 	}
 
+	public @Nullable Identifier findUploadedIdMatching(String skinHash, String formKeyPrefix) {
+		Set<Identifier> ids = idsByHash.get(skinHash);
+		if (ids == null || ids.isEmpty()) {
+			return null;
+		}
+		String expectedPrefix = "generated/" + sanitizeSegment(skinHash) + "/" + sanitizeSegment(formKeyPrefix);
+		for (Identifier id : ids) {
+			if (id.getPath().startsWith(expectedPrefix)) {
+				return id;
+			}
+		}
+		return null;
+	}
+
 	public int uploadedCount() {
 		return uploaded.size();
 	}

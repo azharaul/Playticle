@@ -35,7 +35,9 @@ public abstract class PlayerFallAndGlideMixin extends LivingEntity {
 			CallbackInfoReturnable<Boolean> cir
 	) {
 		PlayticleConfig cfg = PlayticleConfig.get();
-		if (cfg.landingSquash && cfg.slimeLandingNoFallDamage) {
+		boolean shatterTakesOver = cfg.shatter != null && cfg.shatter.enabled && cfg.shatter.visualOnly
+				&& fallDistance >= cfg.shatter.breakFallDistance;
+		if (cfg.landingSquash && cfg.slimeLandingNoFallDamage && !shatterTakesOver) {
 			cir.setReturnValue(false);
 		}
 	}

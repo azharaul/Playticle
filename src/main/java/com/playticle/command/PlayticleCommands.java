@@ -11,6 +11,7 @@ import com.playticle.morph.MorphFormRegistry;
 import com.playticle.morph.MorphManager;
 import com.playticle.morph.MorphState;
 import com.playticle.net.PlayticleNetworking;
+import com.playticle.shatter.command.ShatterCommands;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
 import net.minecraft.commands.CommandBuildContext;
@@ -41,6 +42,35 @@ public final class PlayticleCommands {
 	}
 
 	private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext buildContext) {
+		var debugRoot = Commands.literal("debug")
+				.requires(PermissionPredicates.require(PlayticleMod.id("command.debug"), PermissionLevel.ALL))
+				.then(Commands.literal("palette")
+						.executes(ctx -> executeDebugPalette(ctx.getSource(), ctx.getSource().getPlayerOrException()))
+						.then(Commands.argument("player", EntityArgument.player())
+								.executes(ctx -> executeDebugPalette(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))
+						)
+				)
+				.then(Commands.literal("fluid")
+						.executes(ctx -> executeDebugFluid(ctx.getSource(), Optional.empty(), Optional.empty(), false))
+						.then(Commands.literal("stop")
+								.executes(ctx -> executeDebugFluid(ctx.getSource(), Optional.empty(), Optional.empty(), true))
+						)
+						.then(Commands.argument("from", IdentifierArgument.id())
+								.suggests(FORM_SUGGESTIONS)
+								.executes(ctx -> executeDebugFluid(ctx.getSource(), Optional.empty(), Optional.of(IdentifierArgument.getId(ctx, "from")), false))
+								.then(Commands.argument("to", IdentifierArgument.id())
+										.suggests(FORM_SUGGESTIONS)
+										.executes(ctx -> executeDebugFluid(
+												ctx.getSource(),
+												Optional.of(IdentifierArgument.getId(ctx, "from")),
+												Optional.of(IdentifierArgument.getId(ctx, "to")),
+												false
+										))
+								)
+						)
+				);
+		ShatterCommands.registerDebugSubcommands(debugRoot);
+
 		dispatcher.register(Commands.literal("playticle")
 				.then(Commands.literal("morph")
 						.requires(PermissionPredicates.require(PlayticleMod.id("command.morph"), PermissionLevel.ALL))
@@ -116,34 +146,7 @@ public final class PlayticleCommands {
 						.requires(PermissionPredicates.require(PlayticleMod.id("command.reload"), PermissionLevel.GAMEMASTERS))
 						.executes(ctx -> executeReload(ctx.getSource()))
 				)
-				.then(Commands.literal("debug")
-						.requires(PermissionPredicates.require(PlayticleMod.id("command.debug"), PermissionLevel.ALL))
-						.then(Commands.literal("palette")
-								.executes(ctx -> executeDebugPalette(ctx.getSource(), ctx.getSource().getPlayerOrException()))
-								.then(Commands.argument("player", EntityArgument.player())
-										.executes(ctx -> executeDebugPalette(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))
-								)
-						)
-						.then(Commands.literal("fluid")
-								.executes(ctx -> executeDebugFluid(ctx.getSource(), Optional.empty(), Optional.empty(), false))
-								.then(Commands.literal("stop")
-										.executes(ctx -> executeDebugFluid(ctx.getSource(), Optional.empty(), Optional.empty(), true))
-								)
-								.then(Commands.argument("from", IdentifierArgument.id())
-										.suggests(FORM_SUGGESTIONS)
-										.executes(ctx -> executeDebugFluid(ctx.getSource(), Optional.empty(), Optional.of(IdentifierArgument.getId(ctx, "from")), false))
-										.then(Commands.argument("to", IdentifierArgument.id())
-												.suggests(FORM_SUGGESTIONS)
-												.executes(ctx -> executeDebugFluid(
-														ctx.getSource(),
-														Optional.of(IdentifierArgument.getId(ctx, "from")),
-														Optional.of(IdentifierArgument.getId(ctx, "to")),
-														false
-												))
-										)
-								)
-						)
-				)
+				.then(debugRoot)
 		);
 	}
 

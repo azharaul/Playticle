@@ -1,0 +1,16 @@
+{
+	"required": true,
+	"package": "com.playticle.shatter.client.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"ShatterAvatarRendererMixin",
+		"ShatterEntityDispatcherMixin",
+		"ShatterLivingRendererMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

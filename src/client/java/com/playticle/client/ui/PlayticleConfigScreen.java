@@ -19,7 +19,7 @@ public final class PlayticleConfigScreen extends Screen {
 	private final @Nullable Screen parent;
 	private final SkinPalette palette;
 	private int page = 0;
-	private static final int PAGE_COUNT = 2;
+	private static final int PAGE_COUNT = 3;
 
 	public PlayticleConfigScreen(@Nullable Screen parent) {
 		super(Component.literal("Playticle Configuration"));
@@ -33,8 +33,13 @@ public final class PlayticleConfigScreen extends Screen {
 		PlayticleConfig cfg = PlayticleConfig.get();
 		int cx = this.width / 2;
 
+		String pageTitle = switch (page) {
+			case 0 -> "Fluid Engine";
+			case 1 -> "Visual & Rules";
+			default -> "Fall & Break (Shatter)";
+		};
 		this.addRenderableWidget(Button.builder(
-						Component.literal("Page " + (page + 1) + "/" + PAGE_COUNT + (page == 0 ? ": Fluid Engine" : ": Visual & Rules")),
+						Component.literal("Page " + (page + 1) + "/" + PAGE_COUNT + ": " + pageTitle),
 						btn -> {
 							page = (page + 1) % PAGE_COUNT;
 							init();
@@ -91,7 +96,7 @@ public final class PlayticleConfigScreen extends Screen {
 					() -> String.format("%.0fm", cfg.lodDistance),
 					() -> cfg.lodDistance = Math.max(12.0f, cfg.lodDistance - 4.0f),
 					() -> cfg.lodDistance = Math.min(96.0f, cfg.lodDistance + 4.0f));
-		} else {
+		} else if (page == 1) {
 			addToggleRow(cx - 170, y, "Jelly Landing (F5)", () -> cfg.landingSquash, v -> cfg.landingSquash = v);
 			addToggleRow(cx + 8, y, "Block Solidify", () -> cfg.solidifyEnabled, v -> cfg.solidifyEnabled = v);
 			y += 24;
@@ -116,6 +121,37 @@ public final class PlayticleConfigScreen extends Screen {
 			addToggleRow(cx + 8, y, "Slime No Fall Dmg",
 					() -> cfg.slimeLandingNoFallDamage,
 					v -> cfg.slimeLandingNoFallDamage = v);
+		} else {
+			var sc = cfg.shatter;
+			addToggleRow(cx - 170, y, "Shatter Enabled", () -> sc.enabled, v -> sc.enabled = v);
+			addToggleRow(cx + 8, y, "Crumble + Break",
+					() -> sc.mode == com.playticle.shatter.config.ShatterConfig.Mode.CRUMBLE_AND_BREAK,
+					v -> sc.mode = v ? com.playticle.shatter.config.ShatterConfig.Mode.CRUMBLE_AND_BREAK
+							: com.playticle.shatter.config.ShatterConfig.Mode.BREAK_ONLY);
+			y += 24;
+			addToggleRow(cx - 170, y, "Gather Phase", () -> sc.gatherEnabled, v -> sc.gatherEnabled = v);
+			addToggleRow(cx + 8, y, "3D Voxel Cubes", () -> sc.cube3D, v -> sc.cube3D = v);
+			y += 24;
+			addToggleRow(cx - 170, y, "Fullbright Shards", () -> sc.fullbright, v -> sc.fullbright = v);
+			addToggleRow(cx + 8, y, "Shatter Sounds", () -> sc.sounds, v -> sc.sounds = v);
+			y += 24;
+			addToggleRow(cx - 170, y, "Hide Name Tag", () -> sc.hideNameTag, v -> sc.hideNameTag = v);
+			addToggleRow(cx + 8, y, "Break On Cushions", () -> sc.breakOnCushions, v -> sc.breakOnCushions = v);
+			y += 24;
+			addToggleRow(cx - 170, y, "Shatter on Death",
+					() -> sc.onFallDeath == com.playticle.shatter.config.ShatterConfig.OnFallDeath.BREAK,
+					v -> sc.onFallDeath = v ? com.playticle.shatter.config.ShatterConfig.OnFallDeath.BREAK
+							: com.playticle.shatter.config.ShatterConfig.OnFallDeath.VANILLA);
+			addToggleRow(cx + 8, y, "Reduced Motion", () -> sc.reducedMotion, v -> sc.reducedMotion = v);
+			y += 24;
+			addStepperRow(cx - 170, y, "Break Height",
+					() -> String.format("%.0f", sc.breakFallDistance),
+					() -> { sc.breakFallDistance = Math.max(4.0f, sc.breakFallDistance - 1.0f); sc.clamp(); },
+					() -> { sc.breakFallDistance = Math.min(64.0f, sc.breakFallDistance + 1.0f); sc.clamp(); });
+			addStepperRow(cx + 8, y, "Frag Budget",
+					() -> String.valueOf(sc.maxActiveFragments),
+					() -> sc.maxActiveFragments = Math.max(200, sc.maxActiveFragments - 100),
+					() -> sc.maxActiveFragments = Math.min(4000, sc.maxActiveFragments + 100));
 		}
 
 		this.addRenderableWidget(Button.builder(Component.literal("Save & Apply"), btn -> {

@@ -12,6 +12,7 @@ Covers automated JUnit verification and manual in-game verification across Miles
 | **Fluid Engine** | `src/test/java/com/playticle/fluid/FluidSpringAndDeformerTest.java` | Fixed-20Hz spring determinism; all 5 phases (Anticipation squash, Collapse blobifying, Swap crossfade sum `~1.0`, Expand overshoot `>1.12`, Settle/Rest at end); `reducedMotion` wobble suppression; volume preservation (`x,z = 1/sqrt(s)`), ground sag `y >= 0`, vertex tinting; F5 Jelly Landing threshold cutoff, normalization clamping (`[0.15, 1.0]`), compression & rebound. |
 | **Forms, State & Mimic** | `src/test/java/com/playticle/morph/MorphStateAndFormTest.java` | Data-driven JSON parsing for animals, `boat`, and `mimic_block`; `MorphState` swap tick offset timing; `MimicBlockHelper.snapYawToGrid` 90° quadrant snapping (`[-180, 180)`); `MorphUiHelper.FavoriteSpec` encode/parse; `PlayticleConfig.clamp()` bounds. |
 | **Hardening & Stress** | `src/test/java/com/playticle/hardening/PlayticleHardeningTest.java` | Simulated two-client skewed-clock synchronization (`serverTick` alignment yields bit-identical `FluidFrame`s); 500x morph/unmorph + 500 skin cache cycles + eviction count (`436` evicted on `cap=64`) + bounded `CapturedQuadBuffer` reuse; 10 concurrent fluid-deforming players across 88 sub-frames (`NxN = 4`) staying well within interactive CPU frame budgets. |
+| **Fall & Break (Shatter)** | `src/test/java/com/playticle/shatter/ShatterGeneratorTest.java` | Seed determinism; fall-intensity count scaling & `maxFragmentsPerEvent` cap; exact body-part UV sampling (slim `3px` & classic `4px`, overlay 50%, zero transparent pixels); OKLab `±12%` lightness jitter & hue invariance; burst velocity bounds; black/monochrome/legacy `64x32`/morphed skins; Stage 1 Crumble surface/velocity inheritance; 200x pooled reuse leak check + `ShatterConfig.clamp()`. |
 
 Run all automated suites:
 ```powershell
@@ -19,7 +20,7 @@ Run all automated suites:
 ```
 
 Static invariants verified:
-- Zero particle spawn imports/calls anywhere in `src/` (`submitQuadParticleGroup` is only a required empty interface stub).
+- Zero particle calls outside the self-contained `shatter/` module.
 - Zero raw OpenGL calls (`GL11`/`GlStateManager`) and zero custom core shaders.
 
 ---
@@ -53,8 +54,13 @@ Static invariants verified:
 - Select **Body Wings (Elytra)** from `G` menu -> confirm stretched skin wings emerge fluidly from shoulders, jump mid-air + press Space to glide cleanly, boost with Firework Rockets, test crouching/1-high gap fit while gliding, and verify no chestplate Elytra item is needed.
 - `/playticle mimic nearby` or pick blocks from the Form Browser `Mimic Block` tab -> verify block match, 90° grid-snap solidify after ~1s, and zero real blocks placed.
 
-### 2.6 Slime Landing & Fall Immunity (`M6`)
-- Drop `3+` blocks in **Survival mode** as human or morphed -> verify **zero fall damage**, slime squish sound, and `26`-tick slime melt puddle (widens flat on `y = 0` before springing elastically back up).
+### 2.6 Slime Landing & Fall & Break (Shatter, `S0–S6`)
+- Drop `3–13` blocks in **Survival mode** as human or morphed -> verify **zero fall damage**, slime squish sound, and `26`-tick slime melt puddle (`slimeLandingNoFallDamage: true`).
+- Run `/playticle debug crumble` -> verify 5s Stage 1 surface fragments match your body parts & skin palette.
+- Run `/playticle debug shatter` and `/playticle debug shatter loop` -> verify third-person ease-in Disintegrate (T+0..4), complete hide of model + armor + held items + cape + shadow + name tag, tumbling 3D voxel burst + big `2x2` chunks + face bits, Linger, swirling Gather homing, and ease-out-back Reform with amethyst chime + live HUD telemetry (fragments / budget / phase / FPS). Notice first-person arms remain visible.
+- Drop `20+` blocks onto stone in Survival -> verify Stage 1 Crumble mid-air after 10 blocks, Stage 2 Break on impact (both faller and remote clients in sync), and vanilla fall damage; drop from `30+` blocks for fatal fall (`fatal=true`) -> verify Break plays without Gather/Reform and vanilla 90° death tilt is suppressed until respawn.
+- Morph into `cow`, `boat`, or `skin_block` and trigger `/playticle debug shatter` or fall `15+` blocks -> verify morph-matched fragment volume & colors.
+- Edit `config/playticle.json` (`shatter.*`), change **Options → Video Settings → Particles** (`All`/`Decreased`/`Minimal`), switch dimension, toggle skin layers / change skin, relog -> confirm clean hot-reload and zero crashes/leaks.
 - Morph between small (`rabbit`) and tall (`horse`) forms -> check smoothed camera eye height.
 - Mount/dismount a boat/minecart/horse while morphed cleanly.
 

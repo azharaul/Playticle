@@ -19,6 +19,7 @@ import com.playticle.net.OpenDebugPalettePayload;
 import com.playticle.net.RequestMorphTargetEntityPayload;
 import com.playticle.net.RequestUnmorphPayload;
 import com.playticle.net.SyncFormsPayload;
+import com.playticle.shatter.client.ShatterClientModule;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -179,6 +180,8 @@ public class PlayticleClientMod implements ClientModInitializer {
 
 		ClientPlayNetworking.registerGlobalReceiver(SyncFormsPayload.TYPE, (payload, context) ->
 				context.client().execute(() -> MorphFormRegistry.applySyncedForms(payload.forms())));
+
+		ShatterClientModule.init();
 	}
 
 	private static void extractCrosshairTargetHud(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {

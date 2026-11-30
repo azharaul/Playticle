@@ -3,6 +3,7 @@ package com.playticle.config;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.playticle.PlayticleMod;
+import com.playticle.shatter.config.ShatterConfig;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
@@ -70,6 +71,9 @@ public final class PlayticleConfig {
 			"playticle:boat",
 			"playticle:mimic_block|nearby"
 	));
+
+	// Self-contained Fall & Break (Skin-Colored Shatter) module
+	public ShatterConfig shatter = new ShatterConfig();
 
 	public static PlayticleConfig get() {
 		return instance;
@@ -140,5 +144,7 @@ public final class PlayticleConfig {
 		if (denyList == null) denyList = new ArrayList<>();
 		if (disableFaceForms == null) disableFaceForms = new ArrayList<>();
 		if (favorites == null) favorites = new ArrayList<>();
+		if (shatter == null) shatter = new ShatterConfig();
+		shatter.clamp();
 	}
 }
