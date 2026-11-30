@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:player",
+    "minecraft:mannequin",
+    "minecraft:ender_dragon",
+    "minecraft:wither",
+    "minecraft:armor_stand"
+  ]
+}

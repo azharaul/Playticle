@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -94,6 +95,25 @@ public final class MorphManager {
 	}
 
 	private static void onServerTick(MinecraftServer server) {
+		if (PlayticleConfig.get().ambientSounds) {
+			long tick = server.getTickCount();
+			for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+				if ((tick + player.getId() * 37L) % 180L == 0L && player.getRandom().nextFloat() < 0.35f) {
+					MorphState state = MorphAttachments.get(player);
+					if (state.isMorphed()) {
+						MorphForm form = MorphFormRegistry.get(state.formId().get());
+						if (form != null && form.type() == MorphForm.FormType.ENTITY) {
+							Identifier ambId = Identifier.fromNamespaceAndPath(
+									form.target().getNamespace(), "entity." + form.target().getPath() + ".ambient");
+							BuiltInRegistries.SOUND_EVENT.getOptional(ambId).ifPresent(sound ->
+									player.level().playSound(null, player, sound, SoundSource.PLAYERS, 0.4f,
+											0.9f + player.getRandom().nextFloat() * 0.2f));
+						}
+					}
+				}
+			}
+		}
+
 		if (PENDING_SWAP_TICK.isEmpty()) {
 			return;
 		}

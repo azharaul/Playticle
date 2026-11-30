@@ -1,0 +1,9 @@
+{
+  "type": "entity",
+  "target": "minecraft:pig",
+  "display_name": "Pig",
+  "dimensions": { "width": 0.9, "height": 0.9, "eye_height": 0.765 },
+  "face": { "mode": "decal", "anchor": "head", "uv": [0, 0, 8, 8], "offset": [0.0, 0.04, -0.07] },
+  "recolor": "gradient_map",
+  "abilities": []
+}

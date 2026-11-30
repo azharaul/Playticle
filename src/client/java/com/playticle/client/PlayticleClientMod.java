@@ -77,6 +77,7 @@ public class PlayticleClientMod implements ClientModInitializer {
 
 					@Override
 					protected void apply(Void unused, PreparableReloadListener.SharedState state) {
+						com.playticle.client.render.EntityMorphRenderer.clearDummyCache();
 						skinResolver.onResourceReload();
 					}
 				}
@@ -102,6 +103,7 @@ public class PlayticleClientMod implements ClientModInitializer {
 
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			ClientFluidDebugManager.stop(client);
+			com.playticle.client.render.EntityMorphRenderer.clearDummyCache();
 			skinResolver.onResourceReload();
 			ClientMorphTracker.clear();
 		});

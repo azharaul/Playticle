@@ -7,15 +7,18 @@ import com.playticle.config.PlayticleConfig;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.fabricmc.fabric.api.resource.v1.reloader.SimpleReloadListener;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 import org.jspecify.annotations.Nullable;
 
 import java.io.InputStreamReader;
@@ -37,6 +40,8 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class MorphFormRegistry {
 	public static final Identifier SKIN_BLOCK_ID = PlayticleMod.id("skin_block");
+	public static final TagKey<EntityType<?>> MORPH_DENY_TAG = TagKey.create(Registries.ENTITY_TYPE, PlayticleMod.id("morph_deny"));
+	public static final TagKey<EntityType<?>> MORPH_ALLOW_TAG = TagKey.create(Registries.ENTITY_TYPE, PlayticleMod.id("morph_allow"));
 	private static final String FORMS_FOLDER = "playticle/forms";
 
 	private static final Map<Identifier, MorphForm> DATA_FORMS = new LinkedHashMap<>();
@@ -147,7 +152,9 @@ public final class MorphFormRegistry {
 			return null;
 		}
 		EntityType<?> type = optType.get();
-		if (type == EntityTypes.PLAYER || type == EntityTypes.MANNEQUIN || type.getCategory() == MobCategory.MISC) {
+		if (type == EntityTypes.PLAYER || type == EntityTypes.MANNEQUIN
+				|| type.getCategory() == MobCategory.MISC
+				|| !DefaultAttributes.hasSupplier(type)) {
 			return null;
 		}
 		EntityDimensions dims = type.getDimensions();
@@ -195,6 +202,21 @@ public final class MorphFormRegistry {
 		if (cfg.denyList.contains(idStr) || cfg.denyList.contains(targetStr)) {
 			return false;
 		}
+		if (form.type() == MorphForm.FormType.ENTITY) {
+			Optional<EntityType<?>> entityType = BuiltInRegistries.ENTITY_TYPE.getOptional(form.target());
+			if (entityType.isPresent()) {
+				var holder = BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(entityType.get());
+				if (holder.is(MORPH_DENY_TAG)) {
+					return false;
+				}
+				boolean hasAllowTag = BuiltInRegistries.ENTITY_TYPE.get(MORPH_ALLOW_TAG)
+						.map(set -> set.size() > 0)
+						.orElse(false);
+				if (hasAllowTag && !holder.is(MORPH_ALLOW_TAG)) {
+					return false;
+				}
+			}
+		}
 		if (!cfg.allowList.isEmpty()) {
 			return cfg.allowList.contains(idStr) || cfg.allowList.contains(targetStr);
 		}
@@ -210,6 +232,14 @@ public final class MorphFormRegistry {
 		for (MorphForm form : allRegisteredForms()) {
 			if (isAllowed(form.id())) {
 				ids.add(form.id());
+			}
+		}
+		if (PlayticleConfig.get().allowGenericEntityMorphs) {
+			for (Identifier entityId : BuiltInRegistries.ENTITY_TYPE.keySet()) {
+				EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(entityId);
+				if (type != null && DefaultAttributes.hasSupplier(type) && isAllowed(entityId)) {
+					ids.add(entityId);
+				}
 			}
 		}
 		return Collections.unmodifiableList(ids);
