@@ -6,6 +6,7 @@
 		"AbstractClientPlayerFovMixin",
 		"AvatarRendererMixin",
 		"CameraEyeHeightMixin",
+		"KeyMappingAccessor",
 		"LivingEntityRendererMixin",
 		"RenderSetupAccessor",
 		"RenderTypeAccessor"

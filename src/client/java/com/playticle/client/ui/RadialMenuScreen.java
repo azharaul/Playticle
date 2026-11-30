@@ -1,6 +1,8 @@
 package com.playticle.client.ui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.playticle.client.PlayticleClientMod;
+import com.playticle.client.mixin.KeyMappingAccessor;
 import com.playticle.client.morph.ClientMorphTracker;
 import com.playticle.config.PlayticleConfig;
 import com.playticle.morph.MimicBlockHelper;
@@ -8,9 +10,9 @@ import com.playticle.morph.MorphForm;
 import com.playticle.morph.MorphFormRegistry;
 import com.playticle.morph.MorphState;
 import com.playticle.skin.SkinPalette;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -25,32 +27,42 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Adaptive-skin styled hold-to-open radial morph menu.
- * Release over a slice to morph cleanly, click center hub to unmorph, or release in deadzone to cancel.
+ * Adaptive-skin styled radial morph menu supporting both hold-and-release flick selection
+ * and quick-tap click selection cleanly without OS key-repeat interference.
  */
 public final class RadialMenuScreen extends Screen {
 	private static final int MAX_SLICES = 8;
-	private static final int DEADZONE_RADIUS = 29;
-	private static final int WHEEL_RADIUS = 88;
-	private static final int SLICE_W = 74;
+	private static final int DEADZONE_RADIUS = 27;
+	private static final int SLICE_W = 76;
 	private static final int SLICE_H = 30;
+	private static final long HOLD_CONFIRM_MS = 280L;
 
 	private record SliceEntry(MorphForm form, @Nullable String variantParam, String label) {}
 
 	private final List<SliceEntry> slices = new ArrayList<>(MAX_SLICES);
 	private final SkinPalette palette;
 	private final long openedAtMs;
+	private final InputConstants.Key boundRadialKey;
+	private final boolean openedWithKeyDown;
 
-	private int hoveredIndex = -2; // -1 = center hub (unmorph), -2 = none/buttons, >= 0 = slice
+	private int hoveredIndex = -1; // -1 = center hub, -2 = bottom bar button, >= 0 = slice
 	private boolean leftDeadzone = false;
+	private boolean keyReleasedOnce = false;
+	private boolean finished = false;
+
 	private int centerX;
 	private int centerY;
+	private int wheelRadius;
 	private int bottomBarY;
 
 	public RadialMenuScreen() {
 		super(Component.literal("Playticle Morph Wheel"));
 		this.palette = MorphUiHelper.localPalette();
 		this.openedAtMs = System.currentTimeMillis();
+		this.boundRadialKey = ((KeyMappingAccessor) PlayticleClientMod.radialMenuKey).playticle$getKey();
+		this.openedWithKeyDown = this.boundRadialKey.getType() == InputConstants.Type.KEYBOARD
+				&& InputConstants.isKeyDown(this.boundRadialKey.getValue());
+		this.keyReleasedOnce = !this.openedWithKeyDown;
 		buildSlices();
 	}
 
@@ -114,8 +126,9 @@ public final class RadialMenuScreen extends Screen {
 	@Override
 	protected void init() {
 		this.centerX = this.width / 2;
-		this.centerY = (this.height - 34) / 2;
-		this.bottomBarY = this.height - 28;
+		this.bottomBarY = this.height - 24;
+		this.centerY = (this.height - 32) / 2;
+		this.wheelRadius = Math.min(82, Math.max(52, (this.bottomBarY - 38) / 2 - SLICE_H / 2));
 
 		this.addRenderableWidget(Button.builder(
 						Component.literal("Browse Forms..."),
@@ -127,7 +140,7 @@ public final class RadialMenuScreen extends Screen {
 						Component.literal("Unmorph"),
 						btn -> {
 							MorphUiHelper.sendUnmorph();
-							this.onClose();
+							closeSafe();
 						})
 				.bounds(this.centerX - 50, this.bottomBarY, 100, 20)
 				.build());
@@ -144,11 +157,50 @@ public final class RadialMenuScreen extends Screen {
 		return false;
 	}
 
-	private void updateHover(double mouseX, double mouseY) {
-		if (mouseY >= this.bottomBarY - 6) {
-			this.hoveredIndex = -2;
+	@Override
+	public boolean isInGameUi() {
+		return true;
+	}
+
+	@Override
+	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+		graphics.fill(0, 0, this.width, this.height, MorphUiHelper.argbWithAlpha(palette.outline(), 92));
+	}
+
+	@Override
+	public void tick() {
+		super.tick();
+		if (finished || keyReleasedOnce || !openedWithKeyDown) {
 			return;
 		}
+		if (boundRadialKey.getType() == InputConstants.Type.KEYBOARD
+				&& !InputConstants.isKeyDown(boundRadialKey.getValue())
+				&& (System.currentTimeMillis() - openedAtMs) > 40L) {
+			handleKeyReleaseComplete();
+		}
+	}
+
+	private void updateHover(double mouseX, double mouseY) {
+		for (GuiEventListener child : this.children()) {
+			if (child instanceof Button b && b.isMouseOver(mouseX, mouseY)) {
+				this.hoveredIndex = -2;
+				return;
+			}
+		}
+
+		// Direct hit inside any slice card takes priority so clicking a card always selects it cleanly
+		int n = slices.size();
+		for (int i = 0; i < n; i++) {
+			double theta = -Math.PI / 2.0 + (Math.PI * 2.0 * i) / n;
+			int sx = centerX + (int) Math.round(Math.cos(theta) * wheelRadius) - SLICE_W / 2;
+			int sy = centerY + (int) Math.round(Math.sin(theta) * wheelRadius) - SLICE_H / 2;
+			if (mouseX >= sx && mouseX < sx + SLICE_W && mouseY >= sy && mouseY < sy + SLICE_H) {
+				this.leftDeadzone = true;
+				this.hoveredIndex = i;
+				return;
+			}
+		}
+
 		double dx = mouseX - centerX;
 		double dy = mouseY - centerY;
 		double dist = Math.hypot(dx, dy);
@@ -156,6 +208,7 @@ public final class RadialMenuScreen extends Screen {
 			this.hoveredIndex = -1;
 			return;
 		}
+
 		this.leftDeadzone = true;
 		if (slices.isEmpty()) {
 			this.hoveredIndex = -1;
@@ -172,15 +225,11 @@ public final class RadialMenuScreen extends Screen {
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
 		updateHover(mouseX, mouseY);
 
-		// Subtle adaptive dark veil behind wheel
-		graphics.fill(0, 0, this.width, this.height, MorphUiHelper.argbWithAlpha(palette.outline(), 96));
-
-		// Outer wheel ring hint
-		int ringOuter = WHEEL_RADIUS + 42;
+		int ringOuter = wheelRadius + 38;
 		graphics.outline(
-				centerX - ringOuter, centerY - ringOuter + 14,
-				ringOuter * 2, ringOuter * 2 - 28,
-				MorphUiHelper.argbWithAlpha(palette.secondary(), 90)
+				centerX - ringOuter, centerY - ringOuter + 12,
+				ringOuter * 2, ringOuter * 2 - 24,
+				MorphUiHelper.argbWithAlpha(palette.secondary(), 95)
 		);
 
 		ClientMorphTracker.Entry entry = this.minecraft.player != null
@@ -189,13 +238,12 @@ public final class RadialMenuScreen extends Screen {
 		MorphState current = entry != null ? entry.state() : MorphState.HUMAN;
 		Identifier curId = current.formId().orElse(null);
 
-		// Render slices radially around center
 		int n = slices.size();
 		for (int i = 0; i < n; i++) {
 			SliceEntry slice = slices.get(i);
 			double theta = -Math.PI / 2.0 + (Math.PI * 2.0 * i) / n;
-			int sx = centerX + (int) Math.round(Math.cos(theta) * WHEEL_RADIUS) - SLICE_W / 2;
-			int sy = centerY + (int) Math.round(Math.sin(theta) * WHEEL_RADIUS) - SLICE_H / 2;
+			int sx = centerX + (int) Math.round(Math.cos(theta) * wheelRadius) - SLICE_W / 2;
+			int sy = centerY + (int) Math.round(Math.sin(theta) * wheelRadius) - SLICE_H / 2;
 
 			boolean hovered = (hoveredIndex == i);
 			boolean active = curId != null && curId.equals(slice.form().id());
@@ -225,13 +273,13 @@ public final class RadialMenuScreen extends Screen {
 
 		String statusHint;
 		if (hoveredIndex >= 0 && hoveredIndex < slices.size()) {
-			statusHint = "Release key or click to morph: " + slices.get(hoveredIndex).form().displayName();
+			statusHint = "Click or release key to morph: " + slices.get(hoveredIndex).form().displayName();
 		} else if (hoveredIndex == -1) {
-			statusHint = "Release in center to cancel  |  Click center to Unmorph";
+			statusHint = "Move to pick  |  Click center to Unmorph  |  ESC to cancel";
 		} else {
 			statusHint = "Shape. Transform. Survive.";
 		}
-		graphics.centeredText(this.font, statusHint, centerX, 12, palette.highlight() | 0xFF000000);
+		graphics.centeredText(this.font, statusHint, centerX, 10, palette.highlight() | 0xFF000000);
 
 		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
 	}
@@ -246,18 +294,27 @@ public final class RadialMenuScreen extends Screen {
 		}
 	}
 
+	private void handleKeyReleaseComplete() {
+		if (finished || keyReleasedOnce) {
+			return;
+		}
+		keyReleasedOnce = true;
+		long heldMs = System.currentTimeMillis() - openedAtMs;
+		if (leftDeadzone || heldMs >= HOLD_CONFIRM_MS) {
+			if (hoveredIndex >= 0 && hoveredIndex < slices.size()) {
+				SliceEntry chosen = slices.get(hoveredIndex);
+				MorphUiHelper.sendMorph(chosen.form().id(), chosen.variantParam());
+			}
+			closeSafe();
+		}
+		// Otherwise leave open in tap-click mode so the player can hover & click cleanly
+	}
+
 	@Override
 	public boolean keyReleased(KeyEvent event) {
 		if (PlayticleClientMod.radialMenuKey.matches(event)) {
-			long heldMs = System.currentTimeMillis() - openedAtMs;
-			if (heldMs >= 160L || leftDeadzone) {
-				if (hoveredIndex >= 0 && hoveredIndex < slices.size()) {
-					SliceEntry chosen = slices.get(hoveredIndex);
-					MorphUiHelper.sendMorph(chosen.form().id(), chosen.variantParam());
-				}
-				this.onClose();
-				return true;
-			}
+			handleKeyReleaseComplete();
+			return true;
 		}
 		return super.keyReleased(event);
 	}
@@ -266,11 +323,14 @@ public final class RadialMenuScreen extends Screen {
 	public boolean keyPressed(KeyEvent event) {
 		if (PlayticleClientMod.unmorphKey.matches(event)) {
 			MorphUiHelper.sendUnmorph();
-			this.onClose();
+			closeSafe();
 			return true;
 		}
-		if (PlayticleClientMod.radialMenuKey.matches(event) && (System.currentTimeMillis() - openedAtMs) > 220L) {
-			this.onClose();
+		if (PlayticleClientMod.radialMenuKey.matches(event)) {
+			// Ignore OS key auto-repeat while held; close cleanly on a fresh second press after tap release
+			if (keyReleasedOnce) {
+				closeSafe();
+			}
 			return true;
 		}
 		return super.keyPressed(event);
@@ -282,7 +342,7 @@ public final class RadialMenuScreen extends Screen {
 			return true;
 		}
 		if (event.button() == 1) {
-			this.onClose();
+			closeSafe();
 			return true;
 		}
 		if (event.button() == 0) {
@@ -290,15 +350,20 @@ public final class RadialMenuScreen extends Screen {
 			if (hoveredIndex >= 0 && hoveredIndex < slices.size()) {
 				SliceEntry chosen = slices.get(hoveredIndex);
 				MorphUiHelper.sendMorph(chosen.form().id(), chosen.variantParam());
-				this.onClose();
+				closeSafe();
 				return true;
 			}
 			if (hoveredIndex == -1) {
 				MorphUiHelper.sendUnmorph();
-				this.onClose();
+				closeSafe();
 				return true;
 			}
 		}
 		return false;
+	}
+
+	private void closeSafe() {
+		finished = true;
+		this.onClose();
 	}
 }

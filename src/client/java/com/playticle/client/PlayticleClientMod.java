@@ -47,6 +47,7 @@ public class PlayticleClientMod implements ClientModInitializer {
 
 	private static MorphTextureFactory textureFactory;
 	private static ClientSkinResolver skinResolver;
+	private static boolean wasRadialDown = false;
 
 	@Override
 	public void onInitializeClient() {
@@ -110,15 +111,16 @@ public class PlayticleClientMod implements ClientModInitializer {
 				ClientMorphTracker.tick(client.level);
 				ClientFluidDebugManager.tick(client);
 				if (client.gui.screen() == null && client.player != null) {
-					boolean openRadial = false;
+					boolean clickedRadial = false;
 					while (radialMenuKey.consumeClick()) {
-						openRadial = true;
+						clickedRadial = true;
 					}
-					if (!openRadial && radialMenuKey.isDown()) {
-						openRadial = true;
-					}
-					if (openRadial) {
+					boolean radialDown = radialMenuKey.isDown();
+					if (clickedRadial || (radialDown && !wasRadialDown)) {
+						wasRadialDown = true;
 						client.gui.setScreen(new RadialMenuScreen());
+					} else {
+						wasRadialDown = radialDown;
 					}
 					while (morphTargetKey.consumeClick()) {
 						MorphTargetRaycaster.CrosshairTarget target = MorphTargetRaycaster.findCrosshairTarget(client, 16.0);
@@ -127,6 +129,10 @@ public class PlayticleClientMod implements ClientModInitializer {
 						}
 					}
 				} else {
+					wasRadialDown = false;
+					while (radialMenuKey.consumeClick()) {
+						// Drain buffered clicks while a screen is active
+					}
 					while (morphTargetKey.consumeClick()) {
 						// Ignore crosshair morph clicks while a screen is open
 					}
