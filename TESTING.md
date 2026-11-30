@@ -55,7 +55,7 @@ Static invariants verified:
 - `/playticle mimic nearby` or pick blocks from the Form Browser `Mimic Block` tab -> verify block match, 90° grid-snap solidify after ~1s, and zero real blocks placed.
 
 ### 2.6 Slime Landing & Fall & Break (Shatter, `S0–S6`)
-- Drop `3–13` blocks in **Survival mode** as human or morphed -> verify **zero fall damage**, slime squish sound, and `26`-tick slime melt puddle (`slimeLandingNoFallDamage: true`).
+- Drop `3–13` blocks in **Survival mode** as human or morphed -> verify crisp `14`-tick rubber bounce (while stepping off `1`-block ledges or normal jumping does not trigger an exaggerated squash), plus `slimeLandingNoFallDamage: true` fall immunity.
 - Run `/playticle debug crumble` -> verify 5s Stage 1 surface fragments match your body parts & skin palette.
 - Run `/playticle debug shatter` and `/playticle debug shatter loop` -> verify third-person ease-in Disintegrate (T+0..4), complete hide of model + armor + held items + cape + shadow + name tag, tumbling 3D voxel burst + big `2x2` chunks + face bits, Linger, swirling Gather homing, and ease-out-back Reform with amethyst chime + live HUD telemetry (fragments / budget / phase / FPS). Notice first-person arms remain visible.
 - Drop `20+` blocks onto stone in Survival -> verify Stage 1 Crumble mid-air after 10 blocks, Stage 2 Break on impact (both faller and remote clients in sync), and vanilla fall damage; drop from `30+` blocks for fatal fall (`fatal=true`) -> verify Break plays without Gather/Reform and vanilla 90° death tilt is suppressed until respawn.

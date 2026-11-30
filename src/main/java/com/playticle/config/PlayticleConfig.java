@@ -46,7 +46,7 @@ public final class PlayticleConfig {
 	public boolean boatWaterSpeedBoost = false;
 	public boolean landingSquash = true;
 	public boolean slimeLandingNoFallDamage = true;
-	public float landingVelocityThreshold = 0.30f;
+	public float landingVelocityThreshold = 0.50f;
 	public boolean solidifyEnabled = true;
 	public int solidifyAfterTicks = 20;
 

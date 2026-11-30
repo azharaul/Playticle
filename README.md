@@ -34,8 +34,8 @@ Playticle is a Minecraft Java Edition **26.3** (Java 25, Fabric) morph mod featu
 - **F4 — Blocks**:
   - **Skin Block**: Procedural `16x16` or `32x32` textured block derived from the player's `SkinPalette` with their face on the front.
   - **Mimic Block**: Disguise as any chosen vanilla block (`/playticle mimic <block>`) or auto-pick the block under/around you (`/playticle mimic nearby`). Optional visual-only **Solidify** snaps rotation to the 90° block grid after standing still (~1s) with a soft placement sound — never places real world blocks.
-- **F5 — Slime Landing & Shatter Fall & Break (`shatter/`)**:
-  - Falls below `shatter.breakFallDistance` (`< 14` blocks): Client-side slime-style melt/splat landing (`26` ticks) with optional Survival fall immunity (`slimeLandingNoFallDamage: true`).
+- **F5 — Rubber Landing Bounce & Shatter Fall & Break (`shatter/`)**:
+  - Falls from `~2.5–13` blocks: Restored crisp 14-tick rubber squash & spring rebound (`landingVelocityThreshold: 0.50` so 1-block steps and normal jumps stay clean without exaggerated squashing), with optional Survival fall immunity (`slimeLandingNoFallDamage: true`).
   - Falls from great heights (`crumbleStartFallDistance = 10`, `breakFallDistance = 14`, visual-only / vanilla fall damage): Self-contained `shatter/` module triggers mid-air surface **Crumble** (`1–4` skin-matched voxels/tick) followed on landing by **Disintegrate → Burst → Linger → Gather (swirling return) → Reform**, plus `fatal=true` death-tilt suppression (`onFallDeath: BREAK`), morphed-form shattering, distance LOD, and `ParticleStatus` scaling. See [SHATTER_TUNING.md](SHATTER_TUNING.md) for all parameters.
 - **F7 & F8 — Body Wings (Elytra), Controls & UI**:
   - **Body Wings (`playticle:elytra`)**: Stretchable skin-palette wings grown directly from your back/shoulders (`SkinWingsModel` + `SkinWingsLayer`) — deforming cleanly during transitions & slime landings — with full vanilla Elytra flight parity (jump mid-air to glide, firework rocket boost, `0.6x0.6` flight hitbox).

@@ -231,7 +231,7 @@ public final class ClientMorphTracker {
 			} else {
 				double downSpeed = Math.max(-dy, -player.getDeltaMovement().y);
 				if (downSpeed > 0.04) {
-					entry.airDownSpeed = Math.max(downSpeed, entry.airDownSpeed * 0.88);
+					entry.airDownSpeed = Math.max(downSpeed, entry.airDownSpeed * 0.85);
 				} else if (dy > 0.04) {
 					entry.airDownSpeed *= 0.5;
 				}
@@ -242,13 +242,6 @@ public final class ClientMorphTracker {
 				if (rawImpact > cfg.landingVelocityThreshold) {
 					float normalized = FluidSpringSolver.normalizeLandingImpact(rawImpact, cfg.landingVelocityThreshold);
 					entry.triggerLandingSquash(now, normalized);
-					level.playLocalSound(
-							player,
-							SoundEvents.SLIME_SQUISH,
-							SoundSource.PLAYERS,
-							0.40f + 0.35f * normalized,
-							0.78f - 0.14f * normalized
-					);
 				}
 			}
 			entry.airDownSpeed = 0.0;

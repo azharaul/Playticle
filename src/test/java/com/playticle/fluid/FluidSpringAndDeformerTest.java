@@ -96,25 +96,25 @@ class FluidSpringAndDeformerTest {
 	@Test
 	void landingSquashThresholdsScalesAndSettlesCleanly() {
 		FluidSpringSolver.FluidParams params = defaultParams();
-		assertEquals(0.0f, FluidSpringSolver.normalizeLandingImpact(0.20, 0.30f), 1e-5f);
-		float small = FluidSpringSolver.normalizeLandingImpact(0.35, 0.30f);
-		float large = FluidSpringSolver.normalizeLandingImpact(1.40, 0.30f);
+		// Normal 1-block drops & flat jumps (~0.38-0.44 blocks/tick) must NOT trigger landing squash
+		assertEquals(0.0f, FluidSpringSolver.normalizeLandingImpact(0.42, 0.50f), 1e-5f);
+		float small = FluidSpringSolver.normalizeLandingImpact(0.56, 0.50f);
+		float large = FluidSpringSolver.normalizeLandingImpact(1.40, 0.50f);
 		assertTrue(small >= 0.15f && small < large);
 		assertEquals(1.0f, large, 1e-5f);
 
 		float minScale = 1.0f;
 		float maxScale = 1.0f;
-		float maxBlob = 0.0f;
 		for (float t = 0.5f; t < FluidSpringSolver.LANDING_DURATION_TICKS - 0.5f; t += 0.5f) {
 			FluidSpringSolver.FluidFrame f = FluidSpringSolver.evaluateLandingSquash(t, large, params);
 			assertTrue(f.active());
 			minScale = Math.min(minScale, f.scaleY());
 			maxScale = Math.max(maxScale, f.scaleY());
-			maxBlob = Math.max(maxBlob, f.blob());
+			assertEquals(0.0f, f.blob(), 1e-5f);
+			assertEquals(0.0f, f.groundSag(), 1e-5f);
 		}
-		assertTrue(minScale <= 0.32f, "Slime landing should flatten wide on impact, minScale=" + minScale);
-		assertTrue(maxBlob >= 0.70f, "Slime landing should melt outward into puddle, maxBlob=" + maxBlob);
-		assertTrue(maxScale > 1.05f, "Landing reform should rebound above 1.0, maxScale=" + maxScale);
+		assertTrue(minScale < 0.85f, "Landing squash should compress vertically, minScale=" + minScale);
+		assertTrue(maxScale > 1.02f, "Landing rebound should slightly overshoot 1.0, maxScale=" + maxScale);
 
 		FluidSpringSolver.FluidFrame rest = FluidSpringSolver.evaluateLandingSquash(FluidSpringSolver.LANDING_DURATION_TICKS, large, params);
 		assertFalse(rest.active());

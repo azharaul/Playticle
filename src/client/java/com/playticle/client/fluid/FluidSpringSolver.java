@@ -8,7 +8,7 @@ import com.playticle.config.PlayticleConfig;
  */
 public final class FluidSpringSolver {
 	private static final float FIXED_DT = 0.05f; // 20 Hz tick
-	public static final int LANDING_DURATION_TICKS = 26;
+	public static final int LANDING_DURATION_TICKS = 14;
 
 	public record FluidParams(
 			int durationTicks,
@@ -142,79 +142,51 @@ public final class FluidSpringSolver {
 	}
 
 	/**
-	 * Evaluates a slime-like melt-splat-and-rebound landing pulse: the body squashes flat & wide
-	 * into a wobbling puddle on impact, lingers briefly while melted, then springs elastically back to shape.
+	 * Evaluates a crisp rubber squash-and-rebound landing pulse using the same semi-implicit Euler spring.
 	 */
 	public static FluidFrame evaluateLandingSquash(float elapsedTicks, float impactSpeed, FluidParams params) {
 		int dur = LANDING_DURATION_TICKS;
 		if (elapsedTicks < 0.0f || elapsedTicks >= dur) {
 			return FluidFrame.REST;
 		}
-		float strength = Math.max(0.20f, Math.min(1.0f, impactSpeed)) * params.squashiness() * (params.reducedMotion() ? 0.4f : 1.0f);
-		float u = Math.max(0.0f, Math.min(1.0f, elapsedTicks / dur));
+		float strength = Math.max(0.15f, Math.min(1.0f, impactSpeed)) * params.squashiness() * (params.reducedMotion() ? 0.4f : 1.0f);
+		int tick0 = Math.max(0, Math.min(dur - 1, (int) Math.floor(elapsedTicks)));
+		int tick1 = Math.min(dur, tick0 + 1);
+		float frac = Math.max(0.0f, Math.min(1.0f, elapsedTicks - tick0));
 
-		float minScaleY = Math.max(0.24f, lerp(0.56f, 0.24f, Math.min(1.0f, strength)));
-		float scaleY;
-		float blob;
-		if (u < 0.14f) {
-			// Rapid slime impact splat (ticks 0..3.6)
-			float t = smoothstep(0.0f, 0.14f, u);
-			scaleY = lerp(1.0f, minScaleY, t);
-			blob = t * lerp(0.45f, 0.92f, strength);
-		} else if (u < 0.40f) {
-			// Puddle hold & gentle spread melt (ticks 3.6..10.4)
-			float t = smoothstep(0.14f, 0.40f, u);
-			scaleY = lerp(minScaleY, minScaleY + 0.10f, t);
-			blob = lerp(lerp(0.45f, 0.92f, strength), lerp(0.40f, 0.84f, strength), t);
-		} else {
-			// Elastic spring reform with rubber overshoot back to 1.0 (ticks 10.4..26)
-			int reformTicks = Math.max(1, dur - Math.round(dur * 0.40f));
-			float localTick = elapsedTicks - Math.round(dur * 0.40f);
-			int tick0 = Math.max(0, Math.min(reformTicks - 1, (int) Math.floor(localTick)));
-			int tick1 = Math.min(reformTicks, tick0 + 1);
-			float frac = Math.max(0.0f, Math.min(1.0f, localTick - tick0));
-			float s0 = stepLandingReformToTick(tick0, minScaleY + 0.10f, strength, params);
-			float s1 = stepLandingReformToTick(tick1, minScaleY + 0.10f, strength, params);
-			scaleY = lerp(s0, s1, frac);
-			float fade = 1.0f - smoothstep(0.40f, 0.80f, u);
-			blob = fade * lerp(0.40f, 0.84f, strength);
-			if (u > 0.80f) {
-				scaleY = lerp(scaleY, 1.0f, smoothstep(0.80f, 1.0f, u));
-			}
+		float s0 = stepLandingToTick(tick0, dur, strength, params);
+		float s1 = stepLandingToTick(tick1, dur, strength, params);
+		float scaleY = lerp(s0, s1, frac);
+
+		float u = elapsedTicks / dur;
+		if (u > 0.78f) {
+			scaleY = lerp(scaleY, 1.0f, smoothstep(0.78f, 1.0f, u));
 		}
-
-		if (params.reducedMotion()) {
-			blob *= 0.45f;
-		}
-		float groundSag = params.reducedMotion() ? 0.0f : Math.max(blob, Math.min(1.0f, blob * 1.15f));
-		float wobbleAmp = params.reducedMotion()
-				? 0.0f
-				: strength * 0.65f * (float) Math.sin(Math.min(1.0f, u * 4.0f) * Math.PI * 0.5) * (float) Math.exp(-u * 2.4) * params.wobbleAmplitude();
-		float tintFactor = Math.max(0.0f, Math.min(1.0f, blob * params.tintAmount() * 0.85f));
-
+		float wobbleAmp = params.reducedMotion() ? 0.0f : strength * 0.45f * (float) Math.exp(-u * 3.5) * params.wobbleAmplitude();
 		return new FluidFrame(
-				"Slime Landing",
-				Math.max(0.24f, Math.min(1.38f, scaleY)),
-				Math.max(0.0f, Math.min(1.0f, blob)),
+				"Landing",
+				Math.max(0.55f, Math.min(1.35f, scaleY)),
+				0.0f,
 				wobbleAmp,
 				elapsedTicks * FIXED_DT,
 				0.0f,
 				1.0f,
-				tintFactor,
-				groundSag,
+				0.0f,
+				0.0f,
 				true
 		);
 	}
 
-	private static float stepLandingReformToTick(int targetTick, float startScaleY, float strength, FluidParams params) {
-		float omega0 = (float) (2.0 * Math.PI * params.frequencyHz() * 1.05);
+	private static float stepLandingToTick(int targetTick, int dur, float strength, FluidParams params) {
+		float omega0 = (float) (2.0 * Math.PI * params.frequencyHz() * 1.15);
 		float k = omega0 * omega0;
-		float c = 2.0f * Math.max(0.22f, params.dampingRatio() * 1.05f) * omega0;
+		float c = 2.0f * Math.max(0.18f, params.dampingRatio() * 1.1f) * omega0;
 
-		float x = startScaleY;
-		float v = (2.6f + 3.8f * strength) * Math.max(0.5f, params.squashiness());
+		float x = 1.0f;
+		float v = -strength * 6.5f;
 		for (int t = 0; t < targetTick; t++) {
-			float accel = -k * (x - 1.0f) - c * v;
+			float target = (t < 2) ? (1.0f - 0.28f * strength) : 1.0f;
+			float accel = -k * (x - target) - c * v;
 			v += accel * FIXED_DT;
 			x += v * FIXED_DT;
 		}
