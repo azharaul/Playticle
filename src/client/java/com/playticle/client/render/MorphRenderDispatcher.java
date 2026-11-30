@@ -146,7 +146,7 @@ public final class MorphRenderDispatcher {
 						Identifier curFormId = data.state().formId().orElse(null);
 						if (withinLod) {
 							renderSingleDeformedForm(
-									state, data, curFormId, rawModel, poseStack, collector, camera,
+									state, data, curFormId, false, rawModel, poseStack, collector, camera,
 									overlayCoords, baseTint, frame, boundsForForm(curFormId),
 									1.0f, cfg.tessellation, data.entry().newQuadBuffer()
 							);
@@ -233,14 +233,14 @@ public final class MorphRenderDispatcher {
 
 		if (frame.oldAlpha() > 0.01f) {
 			renderSingleDeformedForm(
-					state, data, oldFormId, rawModel, poseStack, collector, camera,
+					state, data, oldFormId, true, rawModel, poseStack, collector, camera,
 					overlayCoords, baseTint, frame, sharedBlobBounds,
 					frame.oldAlpha(), cfg.tessellation, data.entry().oldQuadBuffer()
 			);
 		}
 		if (frame.newAlpha() > 0.01f) {
 			renderSingleDeformedForm(
-					state, data, newFormId, rawModel, poseStack, collector, camera,
+					state, data, newFormId, false, rawModel, poseStack, collector, camera,
 					overlayCoords, baseTint, frame, sharedBlobBounds,
 					frame.newAlpha(), cfg.tessellation, data.entry().newQuadBuffer()
 			);
@@ -251,6 +251,7 @@ public final class MorphRenderDispatcher {
 			AvatarRenderState state,
 			MorphRenderData data,
 			@Nullable Identifier formId,
+			boolean usePreviousVariant,
 			Object rawModel,
 			PoseStack poseStack,
 			SubmitNodeCollector collector,
@@ -274,7 +275,7 @@ public final class MorphRenderDispatcher {
 			if (form == null) {
 				return;
 			}
-			captureFormIntoBuffer(state, data, form, buffer, camera, overlayCoords, baseTint);
+			captureFormIntoBuffer(state, data, form, usePreviousVariant, buffer, camera, overlayCoords, baseTint);
 		}
 
 		if (buffer.quadCount() == 0) {
@@ -323,14 +324,20 @@ public final class MorphRenderDispatcher {
 			AvatarRenderState state,
 			MorphRenderData data,
 			MorphForm form,
+			boolean usePreviousVariant,
 			CapturedQuadBuffer buffer,
 			CameraRenderState camera,
 			int overlayCoords,
 			int tintColor
 	) {
 		switch (form.type()) {
-			case BLOCK_SKIN, BLOCK_MIMIC, BOAT ->
+			case BLOCK_SKIN -> SkinBlockRenderer.captureInto(state, data, form, buffer, overlayCoords, tintColor);
+			case BLOCK_MIMIC -> MimicBlockRenderer.captureInto(state, data, form, usePreviousVariant, buffer, overlayCoords, tintColor);
+			case BOAT -> {
+				if (!BoatMorphRenderer.captureInto(state, data, form, buffer, overlayCoords, tintColor)) {
 					SkinBlockRenderer.captureInto(state, data, form, buffer, overlayCoords, tintColor);
+				}
+			}
 			case ENTITY -> {
 				if (!EntityMorphRenderer.captureInto(state, data, form, buffer, camera)) {
 					SkinBlockRenderer.captureInto(state, data, form, buffer, overlayCoords, tintColor);
@@ -350,10 +357,15 @@ public final class MorphRenderDispatcher {
 			int tintColor
 	) {
 		return switch (form.type()) {
-			case BLOCK_SKIN, BLOCK_MIMIC, BOAT -> {
+			case BLOCK_SKIN -> {
 				SkinBlockRenderer.renderSettled(state, data, form, poseStack, collector, overlayCoords, tintColor);
 				yield true;
 			}
+			case BLOCK_MIMIC -> {
+				MimicBlockRenderer.renderSettled(state, data, form, poseStack, collector, overlayCoords, tintColor);
+				yield true;
+			}
+			case BOAT -> BoatMorphRenderer.renderSettled(state, data, form, poseStack, collector, overlayCoords, tintColor);
 			case ENTITY -> EntityMorphRenderer.renderSettled(state, data, form, poseStack, collector, camera);
 		};
 	}

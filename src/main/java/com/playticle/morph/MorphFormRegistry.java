@@ -40,6 +40,8 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class MorphFormRegistry {
 	public static final Identifier SKIN_BLOCK_ID = PlayticleMod.id("skin_block");
+	public static final Identifier MIMIC_BLOCK_ID = PlayticleMod.id("mimic_block");
+	public static final Identifier BOAT_ID = PlayticleMod.id("boat");
 	public static final TagKey<EntityType<?>> MORPH_DENY_TAG = TagKey.create(Registries.ENTITY_TYPE, PlayticleMod.id("morph_deny"));
 	public static final TagKey<EntityType<?>> MORPH_ALLOW_TAG = TagKey.create(Registries.ENTITY_TYPE, PlayticleMod.id("morph_allow"));
 	private static final String FORMS_FOLDER = "playticle/forms";

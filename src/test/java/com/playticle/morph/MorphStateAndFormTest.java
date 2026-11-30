@@ -63,4 +63,57 @@ class MorphStateAndFormTest {
 		assertEquals(-1L, settled.transitionStartTick());
 		assertEquals(skinBlock, settled.activeHitboxFormId(0L));
 	}
+
+	@Test
+	void boatAndMimicBlockSchemasParseCorrectly() {
+		String boatJson = """
+				{
+				  "type": "boat",
+				  "target": "minecraft:oak_boat",
+				  "dimensions": { "width": 1.375, "height": 0.5625, "eye_height": 0.52 },
+				  "face": { "mode": "decal", "anchor": "front", "uv": [0, 0, 8, 8], "offset": [0, 0, 0] },
+				  "recolor": "gradient_map",
+				  "abilities": ["water_float"]
+				}
+				""";
+		MorphForm boat = MorphForm.fromJson(
+				Identifier.fromNamespaceAndPath("playticle", "boat"),
+				JsonParser.parseString(boatJson).getAsJsonObject()
+		);
+		assertEquals(MorphForm.FormType.BOAT, boat.type());
+		assertEquals(1.375f, boat.dimensions().width(), 1e-4f);
+		assertEquals(0.5625f, boat.dimensions().height(), 1e-4f);
+		assertEquals(MorphForm.FaceMode.DECAL, boat.face().mode());
+		assertEquals("front", boat.face().anchor());
+
+		String mimicJson = """
+				{
+				  "type": "block_mimic",
+				  "target": "minecraft:grass_block",
+				  "dimensions": { "width": 1.0, "height": 1.0, "eye_height": 0.82 },
+				  "face": { "mode": "none", "anchor": "front", "uv": [0, 0, 8, 8], "offset": [0, 0, 0] },
+				  "recolor": "none",
+				  "abilities": ["solidify"]
+				}
+				""";
+		MorphForm mimic = MorphForm.fromJson(
+				Identifier.fromNamespaceAndPath("playticle", "mimic_block"),
+				JsonParser.parseString(mimicJson).getAsJsonObject()
+		);
+		assertEquals(MorphForm.FormType.BLOCK_MIMIC, mimic.type());
+		assertEquals(MorphForm.FaceMode.NONE, mimic.face().mode());
+		assertEquals(1.0f, mimic.dimensions().width(), 1e-4f);
+		assertEquals(1.0f, mimic.dimensions().height(), 1e-4f);
+	}
+
+	@Test
+	void mimicBlockSnapYawSnapsToNearestQuadrant() {
+		assertEquals(0.0f, MimicBlockHelper.snapYawToGrid(12.0f), 1e-4f);
+		assertEquals(0.0f, MimicBlockHelper.snapYawToGrid(-44.9f), 1e-4f);
+		assertEquals(90.0f, MimicBlockHelper.snapYawToGrid(46.0f), 1e-4f);
+		assertEquals(-180.0f, MimicBlockHelper.snapYawToGrid(179.0f), 1e-4f);
+		assertEquals(-180.0f, MimicBlockHelper.snapYawToGrid(-180.0f), 1e-4f);
+		assertEquals(-90.0f, MimicBlockHelper.snapYawToGrid(265.0f), 1e-4f);
+		assertEquals(0.0f, MimicBlockHelper.snapYawToGrid(Float.NaN), 1e-4f);
+	}
 }

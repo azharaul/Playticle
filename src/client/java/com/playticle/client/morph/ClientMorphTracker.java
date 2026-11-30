@@ -1,14 +1,21 @@
 package com.playticle.client.morph;
 
 import com.playticle.client.fluid.CapturedQuadBuffer;
+import com.playticle.config.PlayticleConfig;
+import com.playticle.morph.MimicBlockHelper;
+import com.playticle.morph.MorphForm;
 import com.playticle.morph.MorphFormRegistry;
 import com.playticle.morph.MorphState;
 import com.playticle.net.MorphUpdatePayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
@@ -31,6 +38,7 @@ public final class ClientMorphTracker {
 		private final CapturedQuadBuffer newQuadBuffer = new CapturedQuadBuffer();
 
 		// Solidify / mimic state (M5)
+		private boolean posInitialized;
 		private double lastX;
 		private double lastY;
 		private double lastZ;
@@ -153,6 +161,7 @@ public final class ClientMorphTracker {
 
 	public static void tick(ClientLevel level) {
 		long now = level.getGameTime();
+		PlayticleConfig cfg = PlayticleConfig.get();
 		for (Player player : level.players()) {
 			Entry entry = ENTRIES.get(player.getUUID());
 			if (entry == null) {
@@ -163,6 +172,59 @@ public final class ClientMorphTracker {
 					entry.hitboxRefreshed = true;
 					player.refreshDimensions();
 				}
+			}
+
+			tickSolidify(level, player, entry, now, cfg);
+		}
+	}
+
+	private static void tickSolidify(ClientLevel level, Player player, Entry entry, long now, PlayticleConfig cfg) {
+		double px = player.getX();
+		double py = player.getY();
+		double pz = player.getZ();
+		if (!entry.posInitialized) {
+			entry.posInitialized = true;
+			entry.lastX = px;
+			entry.lastY = py;
+			entry.lastZ = pz;
+			return;
+		}
+
+		double dx = px - entry.lastX;
+		double dy = py - entry.lastY;
+		double dz = pz - entry.lastZ;
+		entry.lastX = px;
+		entry.lastY = py;
+		entry.lastZ = pz;
+
+		double movedSq = dx * dx + dy * dy + dz * dz;
+		boolean moved = movedSq > 1.0E-4 || player.getDeltaMovement().horizontalDistanceSqr() > 2.5E-5 || player.isSwimming();
+
+		Identifier activeFormId = entry.state.formId().orElse(null);
+		MorphForm form = activeFormId != null ? MorphFormRegistry.get(activeFormId) : null;
+		boolean isBlockMorph = form != null
+				&& (form.type() == MorphForm.FormType.BLOCK_SKIN || form.type() == MorphForm.FormType.BLOCK_MIMIC);
+		boolean settled = !entry.state.isTransitioning(now) && entry.clientStartTick < 0L
+				|| (entry.clientStartTick >= 0L && now >= entry.clientStartTick + entry.state.transitionDurationTicks());
+
+		if (!cfg.solidifyEnabled || !isBlockMorph || !settled || moved) {
+			entry.stillTicks = 0;
+			entry.solidified = false;
+			return;
+		}
+
+		if (!entry.solidified) {
+			entry.stillTicks++;
+			if (entry.stillTicks >= Math.max(1, cfg.solidifyAfterTicks)) {
+				entry.solidified = true;
+				entry.solidifiedYaw = MimicBlockHelper.snapYawToGrid(player.yBodyRot);
+				SoundEvent placeSound = SoundEvents.STONE_PLACE;
+				if (form.type() == MorphForm.FormType.BLOCK_MIMIC) {
+					BlockState blockState = MimicBlockHelper.parseBlockState(
+							entry.state.variantParam().orElse(null), MimicBlockHelper.defaultBlockState());
+					placeSound = blockState.getSoundType().getPlaceSound();
+				}
+				level.playLocalSound(player, placeSound, SoundSource.PLAYERS, 0.25f, 1.1f);
 			}
 		}
 	}

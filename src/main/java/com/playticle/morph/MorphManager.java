@@ -195,17 +195,27 @@ public final class MorphManager {
 			return false;
 		}
 
+		String resolvedVariant = variantParam;
+		if (targetForm.type() == MorphForm.FormType.BLOCK_MIMIC) {
+			if (resolvedVariant == null || resolvedVariant.isBlank() || MimicBlockHelper.NEARBY_TOKEN.equalsIgnoreCase(resolvedVariant.trim())) {
+				resolvedVariant = MimicBlockHelper.serializeBlockState(MimicBlockHelper.pickNearbyBlockState(player));
+			} else {
+				var parsed = MimicBlockHelper.parseBlockState(resolvedVariant, MimicBlockHelper.defaultBlockState());
+				resolvedVariant = MimicBlockHelper.serializeBlockState(parsed);
+			}
+		}
+
 		MorphState current = MorphAttachments.get(player);
 		if (current.formId().isPresent()
 				&& current.formId().get().equals(formId)
-				&& java.util.Objects.equals(current.variantParam().orElse(null), variantParam)) {
+				&& java.util.Objects.equals(current.variantParam().orElse(null), resolvedVariant)) {
 			return true;
 		}
 
 		MorphState next = new MorphState(
 				Optional.of(formId),
 				current.formId(),
-				Optional.ofNullable(variantParam),
+				Optional.ofNullable(resolvedVariant),
 				current.variantParam(),
 				nowTick,
 				cfg.fluidEnabled ? cfg.transitionTicks : 0,

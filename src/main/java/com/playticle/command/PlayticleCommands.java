@@ -4,21 +4,27 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.playticle.PlayticleMod;
 import com.playticle.config.PlayticleConfig;
+import com.playticle.morph.MimicBlockHelper;
+import com.playticle.morph.MorphAttachments;
 import com.playticle.morph.MorphForm;
 import com.playticle.morph.MorphFormRegistry;
 import com.playticle.morph.MorphManager;
+import com.playticle.morph.MorphState;
 import com.playticle.net.PlayticleNetworking;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
+import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.IdentifierArgument;
+import net.minecraft.commands.arguments.blocks.BlockStateArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.PermissionLevel;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.List;
@@ -31,10 +37,10 @@ public final class PlayticleCommands {
 	private PlayticleCommands() {}
 
 	public static void register() {
-		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) -> registerCommands(dispatcher));
+		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) -> registerCommands(dispatcher, buildContext));
 	}
 
-	private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
+	private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext buildContext) {
 		dispatcher.register(Commands.literal("playticle")
 				.then(Commands.literal("morph")
 						.requires(PermissionPredicates.require(PlayticleMod.id("command.morph"), PermissionLevel.ALL))
@@ -43,6 +49,7 @@ public final class PlayticleCommands {
 								.executes(ctx -> executeMorph(
 										ctx.getSource(),
 										IdentifierArgument.getId(ctx, "form"),
+										null,
 										List.of(ctx.getSource().getPlayerOrException())
 								))
 								.then(Commands.argument("targets", EntityArgument.players())
@@ -50,6 +57,44 @@ public final class PlayticleCommands {
 										.executes(ctx -> executeMorph(
 												ctx.getSource(),
 												IdentifierArgument.getId(ctx, "form"),
+												null,
+												EntityArgument.getPlayers(ctx, "targets")
+										))
+								)
+						)
+				)
+				.then(Commands.literal("mimic")
+						.requires(PermissionPredicates.require(PlayticleMod.id("command.morph"), PermissionLevel.ALL))
+						.then(Commands.literal("nearby")
+								.executes(ctx -> executeMorph(
+										ctx.getSource(),
+										MorphFormRegistry.MIMIC_BLOCK_ID,
+										MimicBlockHelper.NEARBY_TOKEN,
+										List.of(ctx.getSource().getPlayerOrException())
+								))
+								.then(Commands.argument("targets", EntityArgument.players())
+										.requires(PermissionPredicates.require(PlayticleMod.id("command.morph.others"), PermissionLevel.GAMEMASTERS))
+										.executes(ctx -> executeMorph(
+												ctx.getSource(),
+												MorphFormRegistry.MIMIC_BLOCK_ID,
+												MimicBlockHelper.NEARBY_TOKEN,
+												EntityArgument.getPlayers(ctx, "targets")
+										))
+								)
+						)
+						.then(Commands.argument("block", BlockStateArgument.block(buildContext))
+								.executes(ctx -> executeMorph(
+										ctx.getSource(),
+										MorphFormRegistry.MIMIC_BLOCK_ID,
+										MimicBlockHelper.serializeBlockState(BlockStateArgument.getBlock(ctx, "block").getState()),
+										List.of(ctx.getSource().getPlayerOrException())
+								))
+								.then(Commands.argument("targets", EntityArgument.players())
+										.requires(PermissionPredicates.require(PlayticleMod.id("command.morph.others"), PermissionLevel.GAMEMASTERS))
+										.executes(ctx -> executeMorph(
+												ctx.getSource(),
+												MorphFormRegistry.MIMIC_BLOCK_ID,
+												MimicBlockHelper.serializeBlockState(BlockStateArgument.getBlock(ctx, "block").getState()),
 												EntityArgument.getPlayers(ctx, "targets")
 										))
 								)
@@ -102,11 +147,13 @@ public final class PlayticleCommands {
 		);
 	}
 
-	private static int executeMorph(CommandSourceStack source, Identifier formId, Collection<ServerPlayer> targets) {
+	private static int executeMorph(CommandSourceStack source, Identifier formId, @Nullable String variantParam, Collection<ServerPlayer> targets) {
 		int count = 0;
+		ServerPlayer lastTarget = null;
 		for (ServerPlayer target : targets) {
-			if (MorphManager.morphPlayer(target, formId, null, false, true)) {
+			if (MorphManager.morphPlayer(target, formId, variantParam, false, true)) {
 				count++;
+				lastTarget = target;
 			}
 		}
 		if (count == 0) {
@@ -115,7 +162,15 @@ public final class PlayticleCommands {
 		}
 		final int morphedCount = count;
 		MorphForm form = MorphFormRegistry.get(formId);
-		String label = form != null ? form.displayName() : formId.toString();
+		String baseLabel = form != null ? form.displayName() : formId.toString();
+		String detail = "";
+		if (form != null && form.type() == MorphForm.FormType.BLOCK_MIMIC && lastTarget != null) {
+			MorphState st = MorphAttachments.get(lastTarget);
+			if (st.variantParam().isPresent()) {
+				detail = " (" + st.variantParam().get() + ")";
+			}
+		}
+		final String label = baseLabel + detail;
 		source.sendSuccess(() -> Component.literal("Morphed " + morphedCount + " player(s) into " + label), true);
 		return morphedCount;
 	}

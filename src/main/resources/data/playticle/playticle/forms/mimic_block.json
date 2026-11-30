@@ -1,0 +1,18 @@
+{
+  "type": "block_mimic",
+  "target": "minecraft:grass_block",
+  "display_name": "Mimic Block",
+  "dimensions": {
+    "width": 1.0,
+    "height": 1.0,
+    "eye_height": 0.82
+  },
+  "face": {
+    "mode": "none",
+    "anchor": "front",
+    "uv": [0, 0, 8, 8],
+    "offset": [0, 0, 0]
+  },
+  "recolor": "none",
+  "abilities": ["solidify"]
+}
