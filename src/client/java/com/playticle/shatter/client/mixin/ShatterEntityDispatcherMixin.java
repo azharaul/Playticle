@@ -50,11 +50,7 @@ public abstract class ShatterEntityDispatcherMixin {
 		try {
 			ShatterRenderData sData = avatarState.getData(ShatterRenderData.KEY);
 			if (sData != null && !sData.hidden()) {
-				poseStack.pushPose();
-				poseStack.translate(0.0F, sData.centerY(), 0.0F);
-				poseStack.scale(sData.scaleX(), sData.scaleY(), sData.scaleZ());
-				poseStack.translate(0.0F, -sData.centerY(), 0.0F);
-				ps[1] |= (1 << depth);
+				// Reserved for future non-hidden pre-shatter transforms
 			}
 		} catch (Throwable t) {
 			ShatterClientModule.disableForSession("ShatterEntityDispatcherMixin.pushScale", t);

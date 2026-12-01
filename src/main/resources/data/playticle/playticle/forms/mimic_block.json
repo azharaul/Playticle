@@ -10,9 +10,22 @@
   "face": {
     "mode": "none",
     "anchor": "front",
-    "uv": [0, 0, 8, 8],
-    "offset": [0, 0, 0]
+    "uv": [
+      0,
+      0,
+      8,
+      8
+    ],
+    "offset": [
+      0,
+      0,
+      0
+    ]
   },
   "recolor": "none",
-  "abilities": ["solidify"]
+  "abilities": [
+    "solidify",
+    "block_stealth",
+    "dynamic_block_traits"
+  ]
 }

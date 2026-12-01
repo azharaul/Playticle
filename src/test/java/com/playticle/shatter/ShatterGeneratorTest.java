@@ -232,6 +232,11 @@ class ShatterGeneratorTest {
 		// Ensure pooled backing arrays did not grow past 512 capacity
 		assertEquals(512, pooled.x.length);
 
+		// Verify default threshold prevents 4-5 block falls from triggering mid-air dissolve
+		var defaults = new com.playticle.shatter.config.ShatterConfig();
+		assertTrue(defaults.crumbleStartFallDistance >= 10.0f);
+		assertTrue(defaults.midAirDisperseTicks >= 20);
+
 		// Verify ShatterConfig clamping bounds and null-enum safety
 		var cfg = new com.playticle.shatter.config.ShatterConfig();
 		cfg.mode = null;
@@ -251,6 +256,68 @@ class ShatterGeneratorTest {
 		assertEquals(1200, cfg.maxFragmentsPerEvent);
 		assertEquals(64, cfg.maxActiveFragments);
 		assertEquals(1.0f, cfg.gatherFraction);
+	}
+
+	@Test
+	void airDisperseGeneratesValidSkinVoxels() {
+		SkinImage skin = buildColorfulSkin(SkinModelType.WIDE, true);
+		SkinPalette palette = SkinPaletteExtractor.extract(skin, SkinModelType.WIDE, SkinLayers.ALL);
+		PlayerSkinSampler sampler = new PlayerSkinSampler(skin, palette, SkinModelType.WIDE, SkinLayers.ALL);
+		BodyLayout layout = BodyLayout.human(SkinModelType.WIDE);
+		FragmentBatch batch = new FragmentBatch(128);
+
+		FragmentGenerator.generateAirDisperse(sampler, layout, 0x12345L, 45.0f, 0.1f, -0.8f, 0.0f, 1.0f, 50, true, batch);
+		assertEquals(50, batch.count);
+		for (int i = 0; i < batch.count; i++) {
+			assertEquals(255, batch.colorArgb[i] >>> 24);
+			assertTrue(batch.size[i] > 0.04f);
+			assertTrue(Float.isFinite(batch.vx[i]) && Float.isFinite(batch.vy[i]) && Float.isFinite(batch.vz[i]));
+		}
+
+		FragmentGenerator.generateAirDisperse(sampler, layout, 0x99999L, 45.0f, 0.0f, -1.0f, 0.0f, 1.0f, 7, false, batch);
+		assertEquals(7, batch.count);
+	}
+
+	@Test
+	void peelBandSamplesCorrectBodyRegionAndHomeCoordinates() {
+		SkinImage skin = buildColorfulSkin(SkinModelType.WIDE, false);
+		SkinPalette palette = SkinPaletteExtractor.extract(skin, SkinModelType.WIDE, SkinLayers.ALL);
+		PlayerSkinSampler sampler = new PlayerSkinSampler(skin, palette, SkinModelType.WIDE, SkinLayers.ALL);
+		BodyLayout layout = BodyLayout.human(SkinModelType.WIDE);
+		FragmentBatch batch = new FragmentBatch(64);
+
+		// Head band [0.80..1.00] -> should only yield HEAD fragments above leg/torso cutoff
+		FragmentGenerator.generatePeelBand(sampler, layout, 0xCAFE01L, 0.80f, 1.00f, 0.0f, -0.8f, 0.0f, 90.0f, 1.0f, 24, batch);
+		assertEquals(24, batch.count);
+		for (int i = 0; i < batch.count; i++) {
+			assertEquals(BodyPart.HEAD, batch.sourcePart[i]);
+			assertTrue(batch.homeY[i] >= 1.40f && batch.homeY[i] <= 1.88f, "head homeY=" + batch.homeY[i]);
+			assertTrue(batch.vy[i] > -0.35f, "peel particles should trail upward vs falling player");
+		}
+
+		// Legs band [0.00..0.32] -> should only yield LEFT_LEG / RIGHT_LEG
+		FragmentGenerator.generatePeelBand(sampler, layout, 0xCAFE02L, 0.00f, 0.32f, 0.0f, -1.2f, 0.0f, 0.0f, 1.0f, 20, batch);
+		assertEquals(20, batch.count);
+		for (int i = 0; i < batch.count; i++) {
+			assertTrue(batch.sourcePart[i] == BodyPart.LEFT_LEG || batch.sourcePart[i] == BodyPart.RIGHT_LEG);
+			assertTrue(batch.homeY[i] >= 0.0f && batch.homeY[i] <= 0.72f);
+		}
+
+		// Morphed non-humanoid peel band [0.50..1.00]
+		BodyLayout morphLayout = BodyLayout.morphed(0.9f, 1.2f);
+		FragmentGenerator.generatePeelBand(sampler, morphLayout, 0xCAFE04L, 0.50f, 1.00f, 0.0f, -0.9f, 0.0f, 0.0f, 1.0f, 16, batch);
+		assertEquals(16, batch.count);
+		for (int i = 0; i < batch.count; i++) {
+			assertTrue(batch.homeY[i] >= 0.58f && batch.homeY[i] <= 1.21f, "morph homeY=" + batch.homeY[i]);
+		}
+
+		// Break impact populates body-local silhouette home slots matching 1.875m PlayerModel height
+		FragmentGenerator.generateBreak(sampler, layout, 0xCAFE03L, FragmentGenerator.Params.defaultsForBreak(20.0f, false), batch);
+		assertTrue(batch.count > 0);
+		for (int i = 0; i < batch.count; i++) {
+			assertTrue(Float.isFinite(batch.homeX[i]) && Float.isFinite(batch.homeY[i]) && Float.isFinite(batch.homeZ[i]));
+			assertTrue(batch.homeY[i] >= 0.0f && batch.homeY[i] <= 1.88f, "break homeY out of silhouette bounds: " + batch.homeY[i]);
+		}
 	}
 
 	private static void assertPartColor(int expected, int actual) {

@@ -2,8 +2,29 @@
   "type": "entity",
   "target": "minecraft:horse",
   "display_name": "Horse",
-  "dimensions": { "width": 1.396, "height": 1.6, "eye_height": 1.52 },
-  "face": { "mode": "decal", "anchor": "head", "uv": [0, 0, 8, 8], "offset": [0.0, 0.05, -0.04] },
+  "dimensions": {
+    "width": 1.396,
+    "height": 1.6,
+    "eye_height": 1.52
+  },
+  "face": {
+    "mode": "decal",
+    "anchor": "head",
+    "uv": [
+      0,
+      0,
+      8,
+      8
+    ],
+    "offset": [
+      0.0,
+      0.05,
+      -0.04
+    ]
+  },
   "recolor": "gradient_map",
-  "abilities": []
+  "abilities": [
+    "swift_gallop",
+    "high_step"
+  ]
 }

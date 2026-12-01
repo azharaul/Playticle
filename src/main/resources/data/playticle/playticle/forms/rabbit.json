@@ -2,8 +2,29 @@
   "type": "entity",
   "target": "minecraft:rabbit",
   "display_name": "Rabbit",
-  "dimensions": { "width": 0.49, "height": 0.6, "eye_height": 0.59 },
-  "face": { "mode": "decal", "anchor": "head", "uv": [0, 0, 8, 8], "offset": [0.0, 0.02, -0.02] },
+  "dimensions": {
+    "width": 0.49,
+    "height": 0.6,
+    "eye_height": 0.59
+  },
+  "face": {
+    "mode": "decal",
+    "anchor": "head",
+    "uv": [
+      0,
+      0,
+      8,
+      8
+    ],
+    "offset": [
+      0.0,
+      0.02,
+      -0.02
+    ]
+  },
   "recolor": "gradient_map",
-  "abilities": []
+  "abilities": [
+    "high_jump",
+    "swift_hop"
+  ]
 }

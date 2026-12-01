@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Extracts active Shatter Break animation phase onto {@link AvatarRenderState}
+ * Extracts active Shatter animation state onto {@link AvatarRenderState}
  * and suppresses vanilla death tilt / name tag / shadow when active.
  */
 @Mixin(AvatarRenderer.class)
@@ -40,24 +40,23 @@ public abstract class ShatterAvatarRendererMixin {
 			}
 
 			state.setData(ShatterRenderData.KEY, new ShatterRenderData(
+					clientPlayer.getUUID(),
 					eval.phase(),
 					eval.hidden(),
 					eval.fatal(),
-					eval.scaleX(),
-					eval.scaleY(),
-					eval.scaleZ(),
-					eval.centerY()
+					eval.shadowScale()
 			));
 
 			if (eval.fatal()) {
-				// Suppress vanilla 90-degree death tilt during shatter disintegration & lingering
 				state.deathTime = 0.0F;
 				state.hasRedOverlay = false;
 			}
 			if (eval.hidden()) {
 				state.displayFireAnimation = false;
-				state.shadowRadius = 0.0F;
-				state.shadowPieces.clear();
+				state.shadowRadius *= eval.shadowScale();
+				if (eval.shadowScale() <= 0.01F) {
+					state.shadowPieces.clear();
+				}
 				if (PlayticleConfig.get().shatter.hideNameTag) {
 					state.nameTag = null;
 					state.scoreText = null;

@@ -15,6 +15,9 @@ public final class FragmentBatch {
 	public float[] vz;
 	public float[] size;
 	public float[] spinSpeed;
+	public float[] homeX;
+	public float[] homeY;
+	public float[] homeZ;
 	public int[] colorArgb;
 	public int[] lifetimeTicks;
 	public boolean[] bigChunk;
@@ -32,6 +35,9 @@ public final class FragmentBatch {
 		this.vz = new float[cap];
 		this.size = new float[cap];
 		this.spinSpeed = new float[cap];
+		this.homeX = new float[cap];
+		this.homeY = new float[cap];
+		this.homeZ = new float[cap];
 		this.colorArgb = new int[cap];
 		this.lifetimeTicks = new int[cap];
 		this.bigChunk = new boolean[cap];
@@ -52,6 +58,9 @@ public final class FragmentBatch {
 		vz = Arrays.copyOf(vz, newCap);
 		size = Arrays.copyOf(size, newCap);
 		spinSpeed = Arrays.copyOf(spinSpeed, newCap);
+		homeX = Arrays.copyOf(homeX, newCap);
+		homeY = Arrays.copyOf(homeY, newCap);
+		homeZ = Arrays.copyOf(homeZ, newCap);
 		colorArgb = Arrays.copyOf(colorArgb, newCap);
 		lifetimeTicks = Arrays.copyOf(lifetimeTicks, newCap);
 		bigChunk = Arrays.copyOf(bigChunk, newCap);

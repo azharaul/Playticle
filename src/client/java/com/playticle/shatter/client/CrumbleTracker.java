@@ -86,6 +86,9 @@ public final class CrumbleTracker {
 				);
 				continue;
 			}
+			if (sc.midAirDisperse) {
+				continue;
+			}
 
 			boolean exempt = player.isSpectator()
 					|| player.onGround()

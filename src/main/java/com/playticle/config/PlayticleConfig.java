@@ -18,6 +18,20 @@ import java.util.List;
  * Hot-reloadable JSON configuration for Playticle.
  */
 public final class PlayticleConfig {
+	public enum Preset {
+		SURVIVAL_PLUS("survival_plus", "Survival+"),
+		PROP_HUNT("prop_hunt", "Prop Hunt"),
+		SANDBOX("sandbox", "Sandbox");
+
+		public final String id;
+		public final String label;
+
+		Preset(String id, String label) {
+			this.id = id;
+			this.label = label;
+		}
+	}
+
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 	private static PlayticleConfig instance = new PlayticleConfig();
 
@@ -42,13 +56,23 @@ public final class PlayticleConfig {
 	public String fitFailureMode = "nudge"; // "nudge" or "deny"
 	public boolean persistOnRelog = true;
 	public boolean resetOnDeath = false;
-	public boolean gameplayAbilities = false;
-	public boolean boatWaterSpeedBoost = false;
+	public boolean gameplayAbilities = true;
+	public boolean boatWaterSpeedBoost = true;
 	public boolean landingSquash = true;
 	public boolean slimeLandingNoFallDamage = true;
 	public float landingVelocityThreshold = 0.50f;
 	public boolean solidifyEnabled = true;
 	public int solidifyAfterTicks = 20;
+
+	// Stealth, Camouflage & Gap Phasing
+	public boolean blockStealthEnabled = true;
+	public boolean blockGridSnapEnabled = true;
+	public boolean hideBlockMorphShadow = true;
+	public boolean gapPhaseEnabled = true;
+	public boolean gapPhaseUnlimited = false;
+	public float gapPhaseDrainPerTick = 0.025f;
+	public float gapPhaseRegenPerTick = 0.015f;
+	public String presetProfile = "survival_plus";
 
 	// Visual & audio polish (Sections 3, 5, 8, 9)
 	public int skinBlockResolution = 16; // 16 or 32
@@ -140,11 +164,61 @@ public final class PlayticleConfig {
 		if (!"deny".equals(fitFailureMode) && !"nudge".equals(fitFailureMode)) {
 			fitFailureMode = "nudge";
 		}
+		gapPhaseDrainPerTick = Math.max(0.002f, Math.min(0.15f, gapPhaseDrainPerTick));
+		gapPhaseRegenPerTick = Math.max(0.002f, Math.min(0.15f, gapPhaseRegenPerTick));
+		if (presetProfile == null || presetProfile.isBlank()) presetProfile = "survival_plus";
 		if (allowList == null) allowList = new ArrayList<>();
 		if (denyList == null) denyList = new ArrayList<>();
 		if (disableFaceForms == null) disableFaceForms = new ArrayList<>();
 		if (favorites == null) favorites = new ArrayList<>();
 		if (shatter == null) shatter = new ShatterConfig();
 		shatter.clamp();
+	}
+
+	public void applyPreset(Preset preset) {
+		this.presetProfile = preset.id;
+		switch (preset) {
+			case SURVIVAL_PLUS -> {
+				this.gameplayAbilities = true;
+				this.boatWaterSpeedBoost = true;
+				this.slimeLandingNoFallDamage = true;
+				this.blockStealthEnabled = true;
+				this.blockGridSnapEnabled = true;
+				this.hideBlockMorphShadow = true;
+				this.gapPhaseEnabled = true;
+				this.gapPhaseUnlimited = false;
+				this.gapPhaseDrainPerTick = 0.025f;
+				this.gapPhaseRegenPerTick = 0.015f;
+				this.morphCooldownTicks = 20;
+				this.solidifyAfterTicks = 16;
+				this.shatter.midAirDisperse = true;
+			}
+			case PROP_HUNT -> {
+				this.gameplayAbilities = true;
+				this.blockStealthEnabled = true;
+				this.blockGridSnapEnabled = true;
+				this.hideBlockMorphShadow = true;
+				this.faceOnMimicBlock = false;
+				this.solidifyAfterTicks = 10;
+				this.gapPhaseEnabled = true;
+				this.gapPhaseUnlimited = false;
+				this.gapPhaseDrainPerTick = 0.03f;
+				this.morphCooldownTicks = 0;
+				this.shatter.midAirDisperse = true;
+			}
+			case SANDBOX -> {
+				this.gameplayAbilities = true;
+				this.boatWaterSpeedBoost = true;
+				this.slimeLandingNoFallDamage = true;
+				this.blockStealthEnabled = true;
+				this.blockGridSnapEnabled = true;
+				this.hideBlockMorphShadow = true;
+				this.gapPhaseEnabled = true;
+				this.gapPhaseUnlimited = true;
+				this.morphCooldownTicks = 0;
+				this.shatter.midAirDisperse = true;
+			}
+		}
+		clamp();
 	}
 }

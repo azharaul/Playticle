@@ -3,5 +3,10 @@
   "key.playticle.radial_menu": "Open Morph Radial Menu",
   "key.playticle.unmorph": "Unmorph",
   "key.playticle.cycle_favorite": "Cycle Favorite Morph",
-  "key.playticle.morph_target": "Morph Into Look Entity"
+  "key.playticle.morph_target": "Morph Into Look Entity",
+  "key.playticle.ability": "Use Morph Ability / Gap Dash",
+  "key.playticle.grid_snap": "Snap Block to Grid",
+  "playticle.hud.hidden": "HIDDEN",
+  "playticle.hud.suspicious": "SUSPICIOUS",
+  "playticle.hud.spotted": "SPOTTED"
 }

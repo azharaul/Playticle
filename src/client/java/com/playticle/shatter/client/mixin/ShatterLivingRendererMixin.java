@@ -16,8 +16,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Hides the player model, armor, held items, cape, elytra, and shadow while in hidden Shatter phases
- * (prioritized before morph rendering so both human and morphed forms vanish cleanly).
+ * Hides the vanilla/morphed player model cleanly while the unified 100%-conserved voxel simulation renders,
+ * and smoothly scales ground shadow radius across Phases B, C, and D.
  */
 @Mixin(value = LivingEntityRenderer.class, priority = 900)
 public abstract class ShatterLivingRendererMixin<S extends LivingEntityRenderState> {
@@ -41,7 +41,6 @@ public abstract class ShatterLivingRendererMixin<S extends LivingEntityRenderSta
 			if (sData == null || !sData.hidden()) {
 				return;
 			}
-			// Preserve name tag only if hideNameTag is explicitly disabled
 			if (!PlayticleConfig.get().shatter.hideNameTag && avatarState.nameTag != null && avatarState.nameTagAttachment != null) {
 				submitNodeCollector.submitNameTag(
 						poseStack, avatarState.nameTagAttachment, 0,
@@ -65,14 +64,8 @@ public abstract class ShatterLivingRendererMixin<S extends LivingEntityRenderSta
 		}
 		try {
 			ShatterRenderData sData = avatarState.getData(ShatterRenderData.KEY);
-			if (sData == null) {
-				return;
-			}
-			if (sData.hidden()) {
-				cir.setReturnValue(0.0F);
-			} else {
-				float avg = Math.max(0.0F, Math.min(1.5F, (sData.scaleX() + sData.scaleZ()) * 0.5F));
-				cir.setReturnValue(cir.getReturnValue() * avg);
+			if (sData != null && sData.hidden()) {
+				cir.setReturnValue(cir.getReturnValue() * sData.shadowScale());
 			}
 		} catch (Throwable t) {
 			ShatterClientModule.disableForSession("ShatterLivingRendererMixin.getShadowRadius", t);

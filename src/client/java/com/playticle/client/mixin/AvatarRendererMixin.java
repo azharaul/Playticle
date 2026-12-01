@@ -33,6 +33,10 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 	private void playticle$extractMorphState(AvatarlikeEntity entity, AvatarRenderState state, float partialTicks, CallbackInfo ci) {
 		if (entity instanceof AbstractClientPlayer clientPlayer) {
 			MorphRenderDispatcher.extract(clientPlayer, state, partialTicks);
+			if (MorphRenderDispatcher.shouldHideShadow(state)) {
+				state.shadowRadius = 0.0f;
+				state.shadowPieces.clear();
+			}
 		}
 	}
 

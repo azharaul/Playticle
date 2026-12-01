@@ -2,8 +2,28 @@
   "type": "entity",
   "target": "minecraft:cow",
   "display_name": "Cow",
-  "dimensions": { "width": 0.9, "height": 1.4, "eye_height": 1.3 },
-  "face": { "mode": "bake", "anchor": "head", "uv": [6, 6, 8, 8], "offset": [0, 0, 0] },
+  "dimensions": {
+    "width": 0.9,
+    "height": 1.4,
+    "eye_height": 1.3
+  },
+  "face": {
+    "mode": "bake",
+    "anchor": "head",
+    "uv": [
+      6,
+      6,
+      8,
+      8
+    ],
+    "offset": [
+      0,
+      0,
+      0
+    ]
+  },
   "recolor": "gradient_map",
-  "abilities": []
+  "abilities": [
+    "sturdy_knockback_resist"
+  ]
 }

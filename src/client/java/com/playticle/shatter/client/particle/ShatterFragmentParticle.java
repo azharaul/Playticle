@@ -11,17 +11,16 @@ import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
 /**
- * Adaptive skin-colored fragment particle simulating physical bounce, 3D tumbling cube
- * (with camera billboard card-flip fallback), end-of-life shrink fade, and Gather homing.
+ * Physical skin-colored crumble fragment particle with aerodynamic falling aura.
  */
 public final class ShatterFragmentParticle extends SingleQuadParticle {
 	private static final int FULLBRIGHT_LIGHT = 0x00F000F0;
@@ -38,11 +37,8 @@ public final class ShatterFragmentParticle extends SingleQuadParticle {
 	};
 
 	private final float baseHalfSize;
-	private final int ownerEntityId;
-	private boolean gatherEligible;
-	private final int gatherStartAge;
-	private final int gatherTotalTicks;
-	private final float gatherSwirlSign;
+	private final @Nullable TextureAtlasSprite auraSprite;
+	private final boolean windAuraEnabled;
 
 	private float pitch;
 	private float oPitch;
@@ -75,8 +71,14 @@ public final class ShatterFragmentParticle extends SingleQuadParticle {
 			int ownerEntityId,
 			boolean gatherEligible,
 			int gatherStartAge,
-			int gatherTotalTicks,
-			TextureAtlasSprite sprite
+			int reassemblyTotalTicks,
+			float homeLocalX,
+			float homeLocalY,
+			float homeLocalZ,
+			float ownerVisualHeight,
+			TextureAtlasSprite sprite,
+			@Nullable TextureAtlasSprite auraSprite,
+			boolean windAuraEnabled
 	) {
 		super(level, x, y, z, sprite);
 		this.xd = vx;
@@ -109,11 +111,8 @@ public final class ShatterFragmentParticle extends SingleQuadParticle {
 		this.angVy = spinSpeed * 0.82f;
 		this.angVz = spinSpeed * 1.15f;
 
-		this.ownerEntityId = ownerEntityId;
-		this.gatherEligible = gatherEligible;
-		this.gatherStartAge = gatherStartAge;
-		this.gatherTotalTicks = Math.max(1, gatherTotalTicks);
-		this.gatherSwirlSign = this.random.nextBoolean() ? 1.0f : -1.0f;
+		this.auraSprite = auraSprite;
+		this.windAuraEnabled = windAuraEnabled;
 	}
 
 	@Override
@@ -128,15 +127,6 @@ public final class ShatterFragmentParticle extends SingleQuadParticle {
 		if (this.age++ >= this.lifetime) {
 			this.remove();
 			return;
-		}
-
-		if (this.gatherEligible && this.age >= this.gatherStartAge) {
-			if (tickGatherHoming()) {
-				return;
-			}
-			// Owner vanished/died or died of dimension switch -> fall back to physical fade
-			this.gatherEligible = false;
-			this.bouncePhysics = true;
 		}
 
 		this.yd -= 0.04 * this.gravity;
@@ -156,56 +146,6 @@ public final class ShatterFragmentParticle extends SingleQuadParticle {
 		this.pitch += this.angVx;
 		this.yawAngle += this.angVy;
 		this.roll += this.angVz;
-	}
-
-	private boolean tickGatherHoming() {
-		Entity target = this.ownerEntityId >= 0 ? this.level.getEntity(this.ownerEntityId) : null;
-		if (target == null || target.isRemoved() || !target.isAlive()
-				|| (target instanceof LivingEntity le && le.isDeadOrDying())
-				|| target.level() != this.level) {
-			return false;
-		}
-		if (this.age >= this.gatherStartAge + this.gatherTotalTicks + 6) {
-			this.remove();
-			return true;
-		}
-
-		double tx = target.getX();
-		double ty = target.getY() + target.getBbHeight() * 0.5;
-		double tz = target.getZ();
-		double dx = tx - this.x;
-		double dy = ty - this.y;
-		double dz = tz - this.z;
-		double distSq = dx * dx + dy * dy + dz * dz;
-		if (distSq < 0.0625) { // < 0.25 blocks arrival threshold
-			this.remove();
-			return true;
-		}
-
-		float progress = Mth.clamp((this.age - this.gatherStartAge) / (float) this.gatherTotalTicks, 0.0f, 1.0f);
-		float ease = progress * progress;
-		double dist = Math.sqrt(distSq);
-		double nx = dx / dist;
-		double ny = dy / dist;
-		double nz = dz / dist;
-
-		double pullSpeed = 0.09 + 0.42 * ease;
-		double swirl = 0.08 * (1.0 - ease) * this.gatherSwirlSign;
-		double desiredVx = nx * pullSpeed - nz * swirl;
-		double desiredVy = ny * pullSpeed + 0.015 * (1.0 - progress);
-		double desiredVz = nz * pullSpeed + nx * swirl;
-
-		float blend = 0.22f + 0.55f * ease;
-		this.xd = Mth.lerp(blend, this.xd, desiredVx);
-		this.yd = Mth.lerp(blend, this.yd, desiredVy);
-		this.zd = Mth.lerp(blend, this.zd, desiredVz);
-
-		this.bouncePhysics = false;
-		this.setPos(this.x + this.xd, this.y + this.yd, this.z + this.zd);
-		this.pitch += this.angVx * 1.3f;
-		this.yawAngle += this.angVy * 1.3f;
-		this.roll += this.angVz * 1.3f;
-		return true;
 	}
 
 	@Override
@@ -293,13 +233,12 @@ public final class ShatterFragmentParticle extends SingleQuadParticle {
 				float fx = rx + this.scratchOffset.x();
 				float fy = ry + this.scratchOffset.y();
 				float fz = rz + this.scratchOffset.z();
-				// View vector from face center toward camera is (-fx, -fy, -fz); cull back-facing faces cleanly
 				if ((this.scratchNormal.x() * -fx + this.scratchNormal.y() * -fy + this.scratchNormal.z() * -fz) <= 0.0f) {
 					continue;
 				}
 				this.scratchFaceQuat.set(qCube).mul(face.localRot());
 				int color = ARGB.colorFromFloat(
-						this.alpha,
+						1.0f,
 						this.rCol * face.shade(),
 						this.gCol * face.shade(),
 						this.bCol * face.shade()
@@ -315,12 +254,70 @@ public final class ShatterFragmentParticle extends SingleQuadParticle {
 				);
 			}
 		} else {
-			// Billboard card-flip fallback: apparent width squashes as |cos(flip)| while keeping front facing camera
 			float squash = Math.max(0.14f, Math.abs(Mth.cos(iPitch)));
 			float tiltAngle = (float) Math.acos(squash);
 			Quaternionf qFace = this.scratchFaceQuat.set(camera.rotation()).rotateZ(iRoll).rotateY(tiltAngle);
-			int color = ARGB.colorFromFloat(this.alpha, this.rCol, this.gCol, this.bCol);
+			int color = ARGB.colorFromFloat(1.0f, this.rCol, this.gCol, this.bCol);
 			state.add(layer, rx, ry, rz, qFace.x, qFace.y, qFace.z, qFace.w, half, u0, u1, v0, v1, color, light);
+		}
+
+		// Per-particle aerodynamic wind aura & trailing slipstream wisps when hurtling through air
+		if (this.auraSprite != null && this.windAuraEnabled && !sc.reducedMotion) {
+			extractPerParticleAura(state, camera, partialTick, rx, ry, rz, half, light);
+		}
+	}
+
+	private void extractPerParticleAura(
+			QuadParticleRenderState state,
+			Camera camera,
+			float partialTick,
+			float rx, float ry, float rz,
+			float half,
+			int light
+	) {
+		float au0 = this.auraSprite.getU0();
+		float au1 = this.auraSprite.getU1();
+		float av0 = this.auraSprite.getV0();
+		float av1 = this.auraSprite.getV1();
+		Quaternionf qCam = camera.rotation();
+
+		if (this.onGround) {
+			return;
+		}
+		float speedSq = (float) (this.xd * this.xd + this.yd * this.yd + this.zd * this.zd);
+		if (speedSq < 0.004f) {
+			return;
+		}
+		float speed = (float) Math.sqrt(speedSq);
+		float windNorm = Mth.clamp((speed - 0.06f) / 0.85f, 0.15f, 1.0f);
+		float lifeFade = Math.min(1.0f, Math.max(0.0f, (this.lifetime - (this.age + partialTick)) / 6.0f));
+		float haloAlpha = (0.34f + 0.36f * windNorm) * lifeFade;
+		float haloHalf = half * (2.15f + 1.35f * windNorm);
+
+		int haloColor = ARGB.colorFromFloat(haloAlpha, 0.78f, 0.95f, 1.0f);
+		state.add(Layer.TRANSLUCENT, rx, ry, rz, qCam.x, qCam.y, qCam.z, qCam.w, haloHalf, au0, au1, av0, av1, haloColor, FULLBRIGHT_LIGHT);
+
+		// Aerodynamic V-wake / trailing slipstream wisps shooting opposite to motion behind each falling shard
+		if (speed > 0.16f) {
+			float invS = 1.0f / speed;
+			float bx = (float) (-this.xd * invS);
+			float by = (float) (-this.yd * invS);
+			float bz = (float) (-this.zd * invS);
+			float trailDist = half * (2.4f + 4.2f * windNorm);
+			for (int step = 1; step <= 2; step++) {
+				float f = step * 0.48f;
+				float tAlpha = haloAlpha * (step == 1 ? 0.58f : 0.32f);
+				float tSize = haloHalf * (step == 1 ? 0.72f : 0.48f);
+				int tCol = ARGB.colorFromFloat(tAlpha, 0.85f, 0.97f, 1.0f);
+				state.add(
+						Layer.TRANSLUCENT,
+						rx + bx * trailDist * f,
+						ry + by * trailDist * f,
+						rz + bz * trailDist * f,
+						qCam.x, qCam.y, qCam.z, qCam.w,
+						tSize, au0, au1, av0, av1, tCol, FULLBRIGHT_LIGHT
+				);
+			}
 		}
 	}
 

@@ -10,6 +10,7 @@ import com.playticle.morph.MorphFormRegistry;
 import com.playticle.morph.MorphState;
 import com.playticle.net.RequestMorphPayload;
 import com.playticle.net.RequestUnmorphPayload;
+import com.playticle.skin.OklabColor;
 import com.playticle.skin.SkinPalette;
 import com.playticle.skin.SkinTextureGenerator;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -36,6 +37,21 @@ import java.util.Optional;
  * Shared palette-driven UI drawing helpers, form icon resolution, and favorite management.
  */
 public final class MorphUiHelper {
+	// Restrained neutral UI tokens (anti-slop surface hierarchy)
+	public static final int SURFACE_BACKDROP = 0xCC0E1015;
+	public static final int SURFACE_BG       = 0xEB151820;
+	public static final int SURFACE_CARD     = 0xF21B2029;
+	public static final int SURFACE_HOVER    = 0xF8242A36;
+	public static final int BORDER_SUBTLE    = 0xFF2B3240;
+	public static final int TEXT_PRIMARY     = 0xFFF3F4F6;
+	public static final int TEXT_SECONDARY   = 0xFFA5AEBC;
+	public static final int TEXT_MUTED       = 0xFF6E7787;
+
+	public static final int STATUS_SAFE      = 0xFF4CAF7D;
+	public static final int STATUS_WARN      = 0xFFE5A93B;
+	public static final int STATUS_ALERT     = 0xFFE05252;
+	public static final int STATUS_PHASE     = 0xFF64B5F6;
+
 	private MorphUiHelper() {}
 
 	public record FavoriteSpec(Identifier formId, @Nullable String variantParam) {
@@ -74,6 +90,30 @@ public final class MorphUiHelper {
 		return ((alpha & 0xFF) << 24) | (rgbOrArgb & 0x00FFFFFF);
 	}
 
+	/**
+	 * Computes a contrast-safe accent color derived from the player's skin palette,
+	 * falling back to calm slate blue when the skin is monochromatic.
+	 */
+	public static int accessibleAccent(SkinPalette palette) {
+		OklabColor lab = OklabColor.fromArgb(palette.accent());
+		if (lab.chroma() < 0.025f) {
+			lab = OklabColor.fromArgb(palette.primary());
+		}
+		if (lab.chroma() < 0.025f) {
+			return 0xFF5A9DF2;
+		}
+		float targetL = Math.clamp(lab.l(), 0.64f, 0.82f);
+		return lab.withLightness(targetL).toOpaqueArgb();
+	}
+
+	public static void drawCleanCard(GuiGraphicsExtractor g, int x, int y, int w, int h, int bg, int border) {
+		g.fill(x, y, x + w, y + h, bg);
+		g.fill(x, y, x + w, y + 1, border);
+		g.fill(x, y + h - 1, x + w, y + h, border);
+		g.fill(x, y, x + 1, y + h, border);
+		g.fill(x + w - 1, y, x + w, y + h, border);
+	}
+
 	public static void drawAdaptivePanel(
 			GuiGraphicsExtractor graphics,
 			int x, int y, int w, int h,
@@ -81,19 +121,13 @@ public final class MorphUiHelper {
 			boolean highlighted,
 			boolean activeForm
 	) {
-		int bg = highlighted
-				? argbWithAlpha(palette.secondary(), 220)
-				: argbWithAlpha(palette.outline(), 205);
-		int border = activeForm
-				? (palette.highlight() | 0xFF000000)
-				: (highlighted ? (palette.accent() | 0xFF000000) : argbWithAlpha(palette.secondary(), 235));
-		int topStrip = highlighted
-				? (palette.highlight() | 0xFF000000)
-				: (palette.primary() | 0xFF000000);
-
-		graphics.fill(x, y, x + w, y + h, bg);
-		graphics.fill(x + 1, y + 1, x + w - 1, y + 3, topStrip);
-		graphics.outline(x, y, w, h, border);
+		int accent = accessibleAccent(palette);
+		int bg = highlighted ? SURFACE_HOVER : SURFACE_CARD;
+		int border = activeForm ? accent : (highlighted ? argbWithAlpha(accent, 190) : BORDER_SUBTLE);
+		drawCleanCard(graphics, x, y, w, h, bg, border);
+		if (activeForm) {
+			graphics.fill(x + 1, y + 3, x + 3, y + h - 3, accent);
+		}
 	}
 
 	public static void drawFormIcon(

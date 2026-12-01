@@ -12,6 +12,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
  */
 public final class ShatterModule {
 	public static final SimpleParticleType SHATTER_FRAGMENT_PARTICLE = FabricParticleTypes.simple(true);
+	public static final SimpleParticleType WIND_AURA_PARTICLE = FabricParticleTypes.simple(true);
 	private static boolean initialized = false;
 
 	private ShatterModule() {}
@@ -22,6 +23,7 @@ public final class ShatterModule {
 		}
 		initialized = true;
 		Registry.register(BuiltInRegistries.PARTICLE_TYPE, PlayticleMod.id("shatter_fragment"), SHATTER_FRAGMENT_PARTICLE);
+		Registry.register(BuiltInRegistries.PARTICLE_TYPE, PlayticleMod.id("wind_aura"), WIND_AURA_PARTICLE);
 		ShatterNetworking.registerPayloads();
 		ShatterServerTracker.registerEvents();
 	}

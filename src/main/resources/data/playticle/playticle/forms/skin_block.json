@@ -10,9 +10,22 @@
   "face": {
     "mode": "bake",
     "anchor": "front",
-    "uv": [4, 4, 8, 8],
-    "offset": [0, 0, 0]
+    "uv": [
+      4,
+      4,
+      8,
+      8
+    ],
+    "offset": [
+      0,
+      0,
+      0
+    ]
   },
   "recolor": "gradient_map",
-  "abilities": []
+  "abilities": [
+    "solidify",
+    "block_stealth",
+    "grid_snap"
+  ]
 }

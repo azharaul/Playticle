@@ -1,5 +1,7 @@
 package com.playticle.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.playticle.config.PlayticleConfig;
 import com.playticle.morph.MorphForm;
 import com.playticle.morph.MorphFormRegistry;
@@ -27,19 +29,24 @@ public abstract class PlayerFallAndGlideMixin extends LivingEntity {
 		super(entityType, level);
 	}
 
-	@Inject(method = "causeFallDamage", at = @At("HEAD"), cancellable = true)
-	private void playticle$preventFallDamageOnSlimeLanding(
+	@WrapOperation(
+			method = "causeFallDamage",
+			at = @At(
+					value = "INVOKE",
+					target = "Lnet/minecraft/world/entity/Avatar;causeFallDamage(DFLnet/minecraft/world/damagesource/DamageSource;)Z"
+			)
+	)
+	private boolean playticle$preventFallDamageOnSlimeLanding(
+			Player instance,
 			double fallDistance,
 			float damageModifier,
 			DamageSource damageSource,
-			CallbackInfoReturnable<Boolean> cir
+			Operation<Boolean> original
 	) {
-		PlayticleConfig cfg = PlayticleConfig.get();
-		boolean shatterTakesOver = cfg.shatter != null && cfg.shatter.enabled && cfg.shatter.visualOnly
-				&& fallDistance >= cfg.shatter.breakFallDistance;
-		if (cfg.landingSquash && cfg.slimeLandingNoFallDamage && !shatterTakesOver) {
-			cir.setReturnValue(false);
+		if (PlayticleConfig.get().slimeLandingNoFallDamage) {
+			return false;
 		}
+		return original.call(instance, fallDistance, damageModifier, damageSource);
 	}
 
 	@Inject(method = "canGlide", at = @At("HEAD"), cancellable = true)

@@ -10,9 +10,11 @@ import com.playticle.client.fluid.FluidDeformer;
 import com.playticle.client.fluid.FluidSpringSolver;
 import com.playticle.client.morph.ClientMorphTracker;
 import com.playticle.config.PlayticleConfig;
+import com.playticle.morph.GapPhaseManager;
 import com.playticle.morph.MorphForm;
 import com.playticle.morph.MorphFormRegistry;
 import com.playticle.morph.MorphState;
+import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -35,10 +37,14 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class MorphRenderDispatcher {
 	private static final Set<Identifier> LOGGED_RENDER_FAILURES = ConcurrentHashMap.newKeySet();
 	private static final FluidDeformer.EllipsoidBounds HUMAN_BOUNDS = FluidDeformer.EllipsoidBounds.fromDimensions(0.6f, 1.8f);
+	private static final RenderStateDataKey<Boolean> GAP_SQUEEZE_KEY = RenderStateDataKey.create(() -> "playticle:gap_squeeze");
 
 	private MorphRenderDispatcher() {}
 
 	public static void extract(AbstractClientPlayer player, AvatarRenderState state, float partialTicks) {
+		boolean squeezing = player.isShiftKeyDown() && GapPhaseManager.isInsideAnyGapBlock(player);
+		state.setData(GAP_SQUEEZE_KEY, squeezing);
+
 		ClientMorphTracker.Entry entry = ClientMorphTracker.get(player.getUUID());
 		if (entry == null) {
 			state.setData(MorphRenderData.KEY, null);
@@ -109,7 +115,31 @@ public final class MorphRenderDispatcher {
 		return form != null && form.type() == MorphForm.FormType.ELYTRA;
 	}
 
+	public static boolean isGapSqueezing(AvatarRenderState state) {
+		Boolean b = state.getData(GAP_SQUEEZE_KEY);
+		return Boolean.TRUE.equals(b);
+	}
+
+	public static boolean shouldHideShadow(AvatarRenderState state) {
+		if (!PlayticleConfig.get().hideBlockMorphShadow) {
+			return false;
+		}
+		MorphRenderData data = state.getData(MorphRenderData.KEY);
+		if (data == null || !data.hasActiveMorphOrTransition() || data.isTransitioning()) {
+			return false;
+		}
+		Identifier id = data.state().formId().orElse(null);
+		if (id == null) {
+			return false;
+		}
+		MorphForm form = MorphFormRegistry.get(id);
+		return form != null && (form.type() == MorphForm.FormType.BLOCK_SKIN || form.type() == MorphForm.FormType.BLOCK_MIMIC);
+	}
+
 	public static float getShadowRadius(AvatarRenderState state, float originalRadius) {
+		if (shouldHideShadow(state)) {
+			return 0.0f;
+		}
 		MorphRenderData data = state.getData(MorphRenderData.KEY);
 		if (data == null || !data.hasActiveMorphOrTransition()) {
 			return originalRadius;
@@ -199,7 +229,15 @@ public final class MorphRenderDispatcher {
 				// Let vanilla AvatarRenderer draw the player naturally + SkinWingsLayer on back
 				return false;
 			}
+			boolean squeezing = isGapSqueezing(state);
+			if (squeezing) {
+				poseStack.pushPose();
+				poseStack.scale(0.70f, 1.10f, 0.70f);
+			}
 			boolean rendered = renderSettledForm(state, data, form, poseStack, collector, camera, overlayCoords, baseTint);
+			if (squeezing) {
+				poseStack.popPose();
+			}
 			if (!rendered) {
 				return false;
 			}

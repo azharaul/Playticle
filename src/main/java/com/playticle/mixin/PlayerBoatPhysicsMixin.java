@@ -11,6 +11,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -39,7 +41,24 @@ public abstract class PlayerBoatPhysicsMixin extends LivingEntity {
 	@Inject(method = "travel", at = @At("HEAD"), cancellable = true)
 	private void playticle$boatWaterTravel(Vec3 input, CallbackInfo ci) {
 		Player self = (Player) (Object) this;
-		if (!playticle$shouldApplyBoatPhysics(self) || !self.isInWater()) {
+		if (!playticle$shouldApplyBoatPhysics(self)) {
+			return;
+		}
+		if (!self.isInWater()) {
+			if (self.onGround() && input.horizontalDistanceSqr() > 1.0E-4) {
+				BlockState below = self.level().getBlockState(self.getBlockPosBelowThatAffectsMyMovement());
+				boolean onIce = below.is(Blocks.ICE) || below.is(Blocks.PACKED_ICE)
+						|| below.is(Blocks.BLUE_ICE) || below.is(Blocks.FROSTED_ICE);
+				if (onIce) {
+					float iceAccel = below.is(Blocks.BLUE_ICE) ? 0.088f : 0.068f;
+					self.moveRelative(iceAccel, new Vec3(input.x * 0.45, 0.0, Math.max(-0.3, input.z)));
+					self.move(MoverType.SELF, self.getDeltaMovement());
+					Vec3 afterIce = self.getDeltaMovement();
+					self.setDeltaMovement(afterIce.x * 0.985, afterIce.y, afterIce.z * 0.985);
+					self.calculateEntityAnimation(false);
+					ci.cancel();
+				}
+			}
 			return;
 		}
 		double waterHeight = self.getFluidHeight(FluidTags.WATER);

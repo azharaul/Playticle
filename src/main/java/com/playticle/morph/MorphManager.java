@@ -2,7 +2,9 @@ package com.playticle.morph;
 
 import com.playticle.PlayticleMod;
 import com.playticle.config.PlayticleConfig;
+import com.playticle.net.GameplayStatusPayload;
 import com.playticle.net.PlayticleNetworking;
+import com.playticle.shatter.MidAirShatterController;
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -68,6 +70,10 @@ public final class MorphManager {
 			LAST_REQUEST_MS.remove(id);
 			COOLDOWN_UNTIL_TICK.remove(id);
 			PENDING_SWAP_TICK.remove(id);
+			BlockStealthManager.clearPlayer(id);
+			GapPhaseManager.clearPlayer(id);
+			MorphAbilityHandler.clearPlayer(id);
+			MidAirShatterController.clearPlayer(id);
 		});
 
 		EntityTrackingEvents.START_TRACKING.register((trackedEntity, player) -> {
@@ -98,20 +104,44 @@ public final class MorphManager {
 	}
 
 	private static void onServerTick(MinecraftServer server) {
-		if (PlayticleConfig.get().ambientSounds) {
-			long tick = server.getTickCount();
-			for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-				if ((tick + player.getId() * 37L) % 180L == 0L && player.getRandom().nextFloat() < 0.35f) {
-					MorphState state = MorphAttachments.get(player);
-					if (state.isMorphed()) {
-						MorphForm form = MorphFormRegistry.get(state.formId().get());
-						if (form != null && form.type() == MorphForm.FormType.ENTITY) {
-							Identifier ambId = Identifier.fromNamespaceAndPath(
-									form.target().getNamespace(), "entity." + form.target().getPath() + ".ambient");
-							BuiltInRegistries.SOUND_EVENT.getOptional(ambId).ifPresent(sound ->
-									player.level().playSound(null, player, sound, SoundSource.PLAYERS, 0.4f,
-											0.9f + player.getRandom().nextFloat() * 0.2f));
-						}
+		long tick = server.getTickCount();
+		boolean syncStatusNow = (tick & 3L) == 0L;
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			BlockStealthManager.tickPlayer(player);
+			GapPhaseManager.tickPlayer(player);
+			MorphAbilityHandler.tickPlayer(player);
+			MidAirShatterController.tickPlayer(player);
+
+			if (syncStatusNow) {
+				UUID uuid = player.getUUID();
+				boolean isBlock = PlayticleConfig.get().blockStealthEnabled && BlockStealthManager.isMorphedAsBlock(player);
+				float maxSusp = isBlock ? BlockStealthManager.getMaxSuspicion(uuid) : 0.0f;
+				int suspMobId = isBlock ? BlockStealthManager.getTopSuspiciousMobId(uuid) : -1;
+				PlayticleNetworking.sendGameplayStatus(player, new GameplayStatusPayload(
+						isBlock,
+						maxSusp,
+						maxSusp >= BlockStealthManager.SUSPICION_SPOTTED,
+						suspMobId,
+						isBlock && BlockStealthManager.isGridSnapped(uuid),
+						GapPhaseManager.isPhasing(uuid),
+						GapPhaseManager.getEnergy(uuid),
+						MorphAbilityHandler.getCooldownFraction(uuid, player.level().getGameTime()),
+						MidAirShatterController.isDispersed(uuid)
+				));
+			}
+
+			if (PlayticleConfig.get().ambientSounds
+					&& (tick + player.getId() * 37L) % 180L == 0L
+					&& player.getRandom().nextFloat() < 0.35f) {
+				MorphState state = MorphAttachments.get(player);
+				if (state.isMorphed()) {
+					MorphForm form = MorphFormRegistry.get(state.formId().get());
+					if (form != null && form.type() == MorphForm.FormType.ENTITY) {
+						Identifier ambId = Identifier.fromNamespaceAndPath(
+								form.target().getNamespace(), "entity." + form.target().getPath() + ".ambient");
+						BuiltInRegistries.SOUND_EVENT.getOptional(ambId).ifPresent(sound ->
+								player.level().playSound(null, player, sound, SoundSource.PLAYERS, 0.4f,
+										0.9f + player.getRandom().nextFloat() * 0.2f));
 					}
 				}
 			}
@@ -305,6 +335,7 @@ public final class MorphManager {
 		);
 
 		MorphAttachments.set(player, next);
+		MorphAbilityHandler.clearAttributeModifiers(player);
 		scheduleSwapAndSync(player, next, nowTick);
 		playMorphSquishSound(player, false);
 		return true;

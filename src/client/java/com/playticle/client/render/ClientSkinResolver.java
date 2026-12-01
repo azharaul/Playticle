@@ -128,7 +128,7 @@ public final class ClientSkinResolver {
 		return resolved;
 	}
 
-	private SkinImage loadSkinImage(UUID uuid, Identifier textureId) {
+	public SkinImage loadSkinImage(UUID uuid, Identifier textureId) {
 		SkinImage direct = tryReadFromMinecraft(textureId);
 		if (direct != null) {
 			return direct;

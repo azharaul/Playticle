@@ -2,8 +2,28 @@
   "type": "entity",
   "target": "minecraft:sheep",
   "display_name": "Sheep",
-  "dimensions": { "width": 0.9, "height": 1.3, "eye_height": 1.235 },
-  "face": { "mode": "decal", "anchor": "head", "uv": [0, 0, 8, 8], "offset": [0.0, 0.02, -0.02] },
+  "dimensions": {
+    "width": 0.9,
+    "height": 1.3,
+    "eye_height": 1.235
+  },
+  "face": {
+    "mode": "decal",
+    "anchor": "head",
+    "uv": [
+      0,
+      0,
+      8,
+      8
+    ],
+    "offset": [
+      0.0,
+      0.02,
+      -0.02
+    ]
+  },
   "recolor": "gradient_map",
-  "abilities": []
+  "abilities": [
+    "soft_landing"
+  ]
 }

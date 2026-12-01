@@ -151,7 +151,7 @@ public final class EntityMorphRenderer {
 		}
 	}
 
-	private static @Nullable LivingEntity getOrCreateDummy(Identifier entityId, Level level) {
+	public static @Nullable LivingEntity getOrCreateDummy(Identifier entityId, Level level) {
 		if (DUMMY_CACHE.containsKey(entityId)) {
 			LivingEntity cached = DUMMY_CACHE.get(entityId);
 			if (cached != null && cached.level() == level) {

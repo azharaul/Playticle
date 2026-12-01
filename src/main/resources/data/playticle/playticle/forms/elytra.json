@@ -10,9 +10,21 @@
   "face": {
     "mode": "none",
     "anchor": "head",
-    "uv": [0, 0, 8, 8],
-    "offset": [0, 0, 0]
+    "uv": [
+      0,
+      0,
+      8,
+      8
+    ],
+    "offset": [
+      0,
+      0,
+      0
+    ]
   },
   "recolor": "gradient_map",
-  "abilities": ["glide"]
+  "abilities": [
+    "glide",
+    "air_boost"
+  ]
 }

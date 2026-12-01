@@ -167,4 +167,28 @@ class MorphStateAndFormTest {
 		assertEquals("nudge", cfg.fitFailureMode);
 		assertEquals(1.0f, cfg.blobness, 1e-5f);
 	}
+
+	@Test
+	void configPresetsConfigureStealthPhasingAndAirShatter() {
+		PlayticleConfig cfg = new PlayticleConfig();
+
+		cfg.applyPreset(PlayticleConfig.Preset.PROP_HUNT);
+		assertEquals("prop_hunt", cfg.presetProfile);
+		assertTrue(cfg.blockStealthEnabled);
+		assertTrue(cfg.blockGridSnapEnabled);
+		assertTrue(cfg.hideBlockMorphShadow);
+		assertFalse(cfg.faceOnMimicBlock);
+		assertEquals(0, cfg.morphCooldownTicks);
+
+		cfg.applyPreset(PlayticleConfig.Preset.SANDBOX);
+		assertEquals("sandbox", cfg.presetProfile);
+		assertTrue(cfg.gapPhaseUnlimited);
+		assertTrue(cfg.gameplayAbilities);
+		assertTrue(cfg.shatter.midAirDisperse);
+
+		cfg.applyPreset(PlayticleConfig.Preset.SURVIVAL_PLUS);
+		assertEquals("survival_plus", cfg.presetProfile);
+		assertFalse(cfg.gapPhaseUnlimited);
+		assertTrue(cfg.slimeLandingNoFallDamage);
+	}
 }

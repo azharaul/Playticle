@@ -57,6 +57,7 @@ public final class ShatterParticleManager {
 	private static final double LOD_CUTOFF_SQ = 96.0 * 96.0;
 
 	private static @Nullable FabricSpriteSet spriteSet;
+	private static @Nullable FabricSpriteSet auraSpriteSet;
 	private static final ArrayDeque<ShatterFragmentParticle> ACTIVE_POOL = new ArrayDeque<>(1536);
 	private static final FragmentBatch SCRATCH_BATCH = new FragmentBatch(512);
 
@@ -64,6 +65,10 @@ public final class ShatterParticleManager {
 
 	public static void setSpriteSet(FabricSpriteSet sprites) {
 		spriteSet = sprites;
+	}
+
+	public static void setAuraSpriteSet(FabricSpriteSet sprites) {
+		auraSpriteSet = sprites;
 	}
 
 	public static void spawnBreakBurst(
@@ -79,6 +84,24 @@ public final class ShatterParticleManager {
 			boolean fatal,
 			Optional<Identifier> formIdOpt,
 			Optional<String> variantOpt
+	) {
+		spawnBreakBurst(mc, playerUuid, entityId, x, y, z, bodyYaw, fallDistance, seed, fatal, formIdOpt, variantOpt, 4);
+	}
+
+	public static void spawnBreakBurst(
+			Minecraft mc,
+			UUID playerUuid,
+			int entityId,
+			double x,
+			double y,
+			double z,
+			float bodyYaw,
+			float fallDistance,
+			long seed,
+			boolean fatal,
+			Optional<Identifier> formIdOpt,
+			Optional<String> variantOpt,
+			int disintegrateTicks
 	) {
 		ClientLevel level = mc.level;
 		if (level == null || spriteSet == null) {
@@ -132,32 +155,16 @@ public final class ShatterParticleManager {
 		);
 
 		FragmentGenerator.generateBreak(sampler, layout, seed, params, SCRATCH_BATCH);
-		double spawnKeepRatio = Math.min(1.0, distFactor * settingFactor);
-		int gatherStartAge = 4 + sc.lingerTicks;
-		int gatherTicks = sc.effectiveGatherTicks();
-
-		double accum = 0.0;
-		for (int i = 0; i < SCRATCH_BATCH.count; i++) {
-			accum += spawnKeepRatio;
-			if (accum < 1.0) {
-				continue;
-			}
-			accum -= 1.0;
-
-			int life = SCRATCH_BATCH.lifetimeTicks[i];
-			boolean gather = !fatal && SCRATCH_BATCH.gatherEligible[i];
-			if (gather) {
-				life = Math.max(life, gatherStartAge + gatherTicks + 6);
-			}
-			spawnParticle(
-					mc, level, sprite, sc,
-					x + SCRATCH_BATCH.x[i], y + SCRATCH_BATCH.y[i], z + SCRATCH_BATCH.z[i],
-					SCRATCH_BATCH.vx[i], SCRATCH_BATCH.vy[i], SCRATCH_BATCH.vz[i],
-					SCRATCH_BATCH.colorArgb[i], SCRATCH_BATCH.size[i], SCRATCH_BATCH.spinSpeed[i],
-					life,
-					entityId, gather, gatherStartAge, gatherTicks
-			);
-		}
+		int gatherStartAge = Math.max(0, disintegrateTicks) + sc.lingerTicks;
+		int reassemblyTicks = Math.max(1, sc.effectiveGatherTicks() + sc.reformTicks);
+		float ownerVisualHeight = (form != null && form.type() != MorphForm.FormType.ELYTRA)
+				? Math.max(0.35f, form.dimensions().height())
+				: 1.88f;
+		spawnScratchBatch(
+				mc, level, sprite, sc, x, y, z, entityId,
+				Math.min(1.0, distFactor * settingFactor),
+				!fatal, gatherStartAge, reassemblyTicks, ownerVisualHeight, true
+		);
 	}
 
 	public static void spawnCrumbleTick(
@@ -217,7 +224,144 @@ public final class ShatterParticleManager {
 				sc.sizeScale, reduced, SCRATCH_BATCH
 		);
 
-		double keepRatio = Math.min(1.0, distFactor * settingFactor);
+		spawnScratchBatch(mc, level, sprite, sc,
+				player.getX(), player.getY(), player.getZ(),
+				player.getId(), Math.min(1.0, distFactor * settingFactor), false, 0, 0, 1.88f, true);
+	}
+
+	/**
+	 * Spawns Preview 1 vertical-peel voxels specifically from the height slice {@code [bandMinNorm, bandMaxNorm]}
+	 * ({@code 0.0} = feet, {@code 1.0} = crown of head).
+	 */
+	public static void spawnPeelBandCloud(
+			Minecraft mc,
+			UUID playerUuid,
+			int entityId,
+			double x,
+			double y,
+			double z,
+			double vx,
+			double vy,
+			double vz,
+			float bodyYaw,
+			long seed,
+			float bandMinNorm,
+			float bandMaxNorm,
+			Optional<Identifier> formIdOpt,
+			Optional<String> variantOpt
+	) {
+		ClientLevel level = mc.level;
+		if (level == null || spriteSet == null) {
+			return;
+		}
+		TextureAtlasSprite sprite = spriteSet.first();
+		if (sprite == null) {
+			return;
+		}
+		double distFactor = computeDistanceLodFactor(mc, x, y + 0.9, z);
+		float settingFactor = particleStatusFactor(mc.options.particles().get());
+		if (distFactor <= 0.0 || settingFactor <= 0.0f) {
+			return;
+		}
+		ShatterConfig sc = PlayticleConfig.get().shatter;
+		boolean reduced = sc.reducedMotion || PlayticleConfig.get().reducedMotion;
+
+		ClientSkinResolver.ResolvedSkin resolvedSkin = PlayticleClientMod.skinResolver().resolveByUuid(playerUuid);
+		SkinPalette palette = resolvedSkin.palette();
+		MorphForm form = formIdOpt.map(MorphFormRegistry::get).orElse(null);
+		BodyLayout layout;
+		SkinSampler sampler;
+		if (form != null && form.type() != MorphForm.FormType.ELYTRA) {
+			layout = BodyLayout.morphed(form.dimensions().width(), form.dimensions().height());
+			sampler = buildMorphSampler(mc, form, variantOpt.orElse(null), palette);
+		} else {
+			layout = BodyLayout.human(palette.modelType());
+			sampler = buildHumanSampler(mc, playerUuid, resolvedSkin, palette);
+		}
+
+		float span = Math.max(0.02f, bandMaxNorm - bandMinNorm);
+		int count = reduced
+				? Math.max(4, Math.round(span * 28.0f))
+				: Math.max(7, Math.min(34, Math.round(span * 115.0f)));
+		FragmentGenerator.generatePeelBand(
+				sampler, layout, seed, bandMinNorm, bandMaxNorm,
+				(float) vx, (float) vy, (float) vz,
+				bodyYaw, sc.sizeScale, count, SCRATCH_BATCH
+		);
+		spawnScratchBatch(mc, level, sprite, sc, x, y, z, entityId, Math.min(1.0, distFactor * settingFactor), false, 0, 0, 1.88f, true);
+	}
+
+	public static void spawnAirDisperseCloud(
+			Minecraft mc,
+			UUID playerUuid,
+			int entityId,
+			double x,
+			double y,
+			double z,
+			double vx,
+			double vy,
+			double vz,
+			float bodyYaw,
+			long seed,
+			Optional<Identifier> formIdOpt,
+			Optional<String> variantOpt,
+			boolean initialBurst
+	) {
+		ClientLevel level = mc.level;
+		if (level == null || spriteSet == null) {
+			return;
+		}
+		TextureAtlasSprite sprite = spriteSet.first();
+		if (sprite == null) {
+			return;
+		}
+		double distFactor = computeDistanceLodFactor(mc, x, y + 0.9, z);
+		float settingFactor = particleStatusFactor(mc.options.particles().get());
+		if (distFactor <= 0.0 || settingFactor <= 0.0f) {
+			return;
+		}
+		ShatterConfig sc = PlayticleConfig.get().shatter;
+		boolean reduced = sc.reducedMotion || PlayticleConfig.get().reducedMotion;
+
+		ClientSkinResolver.ResolvedSkin resolvedSkin = PlayticleClientMod.skinResolver().resolveByUuid(playerUuid);
+		SkinPalette palette = resolvedSkin.palette();
+		MorphForm form = formIdOpt.map(MorphFormRegistry::get).orElse(null);
+		BodyLayout layout;
+		SkinSampler sampler;
+		if (form != null && form.type() != MorphForm.FormType.ELYTRA) {
+			layout = BodyLayout.morphed(form.dimensions().width(), form.dimensions().height());
+			sampler = buildMorphSampler(mc, form, variantOpt.orElse(null), palette);
+		} else {
+			layout = BodyLayout.human(palette.modelType());
+			sampler = buildHumanSampler(mc, playerUuid, resolvedSkin, palette);
+		}
+
+		int count = initialBurst ? (reduced ? 24 : 58) : (reduced ? 3 : 7);
+		FragmentGenerator.generateAirDisperse(
+				sampler, layout, seed,
+				(float) vx, (float) vy, (float) vz,
+				bodyYaw, sc.sizeScale, count, initialBurst, SCRATCH_BATCH
+		);
+		spawnScratchBatch(mc, level, sprite, sc, x, y, z, entityId, Math.min(1.0, distFactor * settingFactor), false, 0, 0, 1.88f, true);
+	}
+
+	private static void spawnScratchBatch(
+			Minecraft mc,
+			ClientLevel level,
+			TextureAtlasSprite sprite,
+			ShatterConfig sc,
+			double baseX,
+			double baseY,
+			double baseZ,
+			int entityId,
+			double keepRatio,
+			boolean allowGather,
+			int gatherStartAge,
+			int reassemblyTicks,
+			float ownerVisualHeight,
+			boolean windAuraEnabled
+	) {
+		TextureAtlasSprite auraSprite = auraSpriteSet != null ? auraSpriteSet.first() : null;
 		double accum = 0.0;
 		for (int i = 0; i < SCRATCH_BATCH.count; i++) {
 			accum += keepRatio;
@@ -226,15 +370,19 @@ public final class ShatterParticleManager {
 			}
 			accum -= 1.0;
 
+			int life = SCRATCH_BATCH.lifetimeTicks[i];
+			boolean gather = allowGather && SCRATCH_BATCH.gatherEligible[i];
+			if (gather) {
+				life = Math.max(life, gatherStartAge + reassemblyTicks + 4);
+			}
 			spawnParticle(
-					mc, level, sprite, sc,
-					player.getX() + SCRATCH_BATCH.x[i],
-					player.getY() + SCRATCH_BATCH.y[i],
-					player.getZ() + SCRATCH_BATCH.z[i],
+					mc, level, sprite, auraSprite, windAuraEnabled, sc,
+					baseX + SCRATCH_BATCH.x[i], baseY + SCRATCH_BATCH.y[i], baseZ + SCRATCH_BATCH.z[i],
 					SCRATCH_BATCH.vx[i], SCRATCH_BATCH.vy[i], SCRATCH_BATCH.vz[i],
 					SCRATCH_BATCH.colorArgb[i], SCRATCH_BATCH.size[i], SCRATCH_BATCH.spinSpeed[i],
-					SCRATCH_BATCH.lifetimeTicks[i],
-					player.getId(), false, 0, 0
+					life, entityId, gather, gatherStartAge, reassemblyTicks,
+					SCRATCH_BATCH.homeX[i], SCRATCH_BATCH.homeY[i], SCRATCH_BATCH.homeZ[i],
+					ownerVisualHeight
 			);
 		}
 	}
@@ -243,11 +391,14 @@ public final class ShatterParticleManager {
 			Minecraft mc,
 			ClientLevel level,
 			TextureAtlasSprite sprite,
+			@Nullable TextureAtlasSprite auraSprite,
+			boolean windAuraEnabled,
 			ShatterConfig sc,
 			double x, double y, double z,
 			double vx, double vy, double vz,
 			int colorArgb, float visualSize, float spinSpeed, int lifetime,
-			int entityId, boolean gatherEligible, int gatherStartAge, int gatherTicks
+			int entityId, boolean gatherEligible, int gatherStartAge, int reassemblyTicks,
+			float homeLocalX, float homeLocalY, float homeLocalZ, float ownerVisualHeight
 	) {
 		pruneDeadParticles();
 		int budget = Math.max(16, sc.maxActiveFragments);
@@ -261,8 +412,9 @@ public final class ShatterParticleManager {
 		ShatterFragmentParticle particle = new ShatterFragmentParticle(
 				level, x, y, z, vx, vy, vz,
 				colorArgb, visualSize, spinSpeed, sc.gravity,
-				lifetime, entityId, gatherEligible, gatherStartAge, gatherTicks,
-				sprite
+				lifetime, entityId, gatherEligible, gatherStartAge, reassemblyTicks,
+				homeLocalX, homeLocalY, homeLocalZ, ownerVisualHeight,
+				sprite, auraSprite, windAuraEnabled
 		);
 		ACTIVE_POOL.addLast(particle);
 		mc.particleEngine.add(particle);
@@ -340,7 +492,7 @@ public final class ShatterParticleManager {
 		return new PlayerSkinSampler(img, palette, model, layers);
 	}
 
-	private static SkinSampler buildMorphSampler(
+	public static SkinSampler buildMorphSampler(
 			Minecraft mc,
 			MorphForm form,
 			@Nullable String variantParam,

@@ -22,6 +22,7 @@ public final class ShatterNetworking {
 		registered = true;
 		PayloadTypeRegistry.clientboundPlay().register(ShatterEventPayload.TYPE, ShatterEventPayload.STREAM_CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(ShatterDebugPayload.TYPE, ShatterDebugPayload.STREAM_CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(MidAirDispersePayload.TYPE, MidAirDispersePayload.STREAM_CODEC);
 	}
 
 	public static void broadcastShatter(ServerPlayer target, double fallDistance, long seed, boolean fatal) {

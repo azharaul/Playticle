@@ -71,6 +71,8 @@ public final class FragmentGenerator {
 		out.ensureCapacity(count);
 
 		float[] pt = new float[6];
+		float[] localPt = new float[3];
+		float visScale = layout.visualHeightScale();
 		float speedScale = params.reducedMotion() ? 0.55f : 1.0f;
 		float centerY = layout.centerY();
 		int minLife = Math.max(20, params.baseLifetimeTicks() - 20);
@@ -82,10 +84,10 @@ public final class FragmentGenerator {
 		for (int i = 0; i < count; i++) {
 			boolean forceFace = i < faceCount;
 			BodyLayout.PartBox box = forceFace ? headBox : layout.pickVolumeWeightedPart(rng);
-			layout.samplePoint(box, false, params.bodyYawDeg(), rng, pt);
+			layout.samplePointWithLocal(box, false, params.bodyYawDeg(), rng, pt, localPt);
 
 			float px = pt[0];
-			float py = pt[1];
+			float py = pt[1] * visScale;
 			float pz = pt[2];
 
 			boolean isChunk = !forceFace && rng.nextFloat() < 0.08f; // ~8% (within 6-10% spec)
@@ -121,6 +123,9 @@ public final class FragmentGenerator {
 			out.x[i] = px;
 			out.y[i] = py;
 			out.z[i] = pz;
+			out.homeX[i] = localPt[0] * visScale;
+			out.homeY[i] = localPt[1] * visScale;
+			out.homeZ[i] = localPt[2] * visScale;
 			out.vx[i] = dx * invLen;
 			out.vy[i] = dy * invLen;
 			out.vz[i] = dz * invLen;
@@ -182,6 +187,126 @@ public final class FragmentGenerator {
 			out.bigChunk[i] = false;
 			out.gatherEligible[i] = false;
 			out.sourcePart[i] = box.part();
+		}
+		out.count = count;
+	}
+
+	/**
+	 * Generates mid-air full-body voxel dispersion shards (both initial burst and trailing falling stream).
+	 */
+	public static void generateAirDisperse(
+			SkinSampler sampler,
+			BodyLayout layout,
+			long seed,
+			float entityVx,
+			float entityVy,
+			float entityVz,
+			float bodyYawDeg,
+			float sizeScale,
+			int count,
+			boolean initialPop,
+			FragmentBatch out
+	) {
+		out.clear();
+		if (count <= 0) {
+			return;
+		}
+		Random rng = new Random(seed);
+		out.ensureCapacity(count);
+		float[] pt = new float[6];
+		float centerY = layout.centerY();
+
+		for (int i = 0; i < count; i++) {
+			BodyLayout.PartBox box = layout.pickVolumeWeightedPart(rng);
+			layout.samplePoint(box, !initialPop, bodyYawDeg, rng, pt);
+			int raw = sampler.sample(box.part(), rng);
+			int jittered = applyLightnessJitter(raw, rng, 0.12f);
+
+			float dx = pt[0];
+			float dy = pt[1] - centerY;
+			float dz = pt[2];
+			float spread = initialPop ? (0.10f + rng.nextFloat() * 0.16f) : (0.03f + rng.nextFloat() * 0.05f);
+
+			out.x[i] = pt[0] + (rng.nextFloat() - 0.5f) * (initialPop ? 0.35f : 0.25f);
+			out.y[i] = pt[1] + (rng.nextFloat() - 0.5f) * 0.20f;
+			out.z[i] = pt[2] + (rng.nextFloat() - 0.5f) * (initialPop ? 0.35f : 0.25f);
+			out.vx[i] = entityVx * 0.65f + dx * spread + (rng.nextFloat() - 0.5f) * 0.06f;
+			out.vy[i] = entityVy * (initialPop ? 0.55f : 0.60f) + dy * spread * 0.5f + rng.nextFloat() * 0.06f;
+			out.vz[i] = entityVz * 0.65f + dz * spread + (rng.nextFloat() - 0.5f) * 0.06f;
+			out.size[i] = ((initialPop && rng.nextFloat() < 0.10f) ? 0.14f : (0.065f + rng.nextFloat() * 0.075f)) * sizeScale;
+			out.spinSpeed[i] = 0.28f * (rng.nextFloat() * 2.0f - 1.0f);
+			out.colorArgb[i] = jittered;
+			out.lifetimeTicks[i] = initialPop ? (22 + rng.nextInt(14)) : (12 + rng.nextInt(10));
+			out.bigChunk[i] = initialPop;
+			out.gatherEligible[i] = false;
+			out.sourcePart[i] = box.part();
+		}
+		out.count = count;
+	}
+
+	/**
+	 * Generates Preview 1 vertical-peel voxels specifically from the active height slice {@code [bandMinNorm, bandMaxNorm]}
+	 * ({@code 0.0} = feet, {@code 1.0} = crown of head) so particles match the exact body part currently peeling off.
+	 */
+	public static void generatePeelBand(
+			SkinSampler sampler,
+			BodyLayout layout,
+			long seed,
+			float bandMinNorm,
+			float bandMaxNorm,
+			float entityVx,
+			float entityVy,
+			float entityVz,
+			float bodyYawDeg,
+			float sizeScale,
+			int count,
+			FragmentBatch out
+	) {
+		out.clear();
+		if (count <= 0) {
+			return;
+		}
+		Random rng = new Random(seed);
+		out.ensureCapacity(count);
+		float maxBoxY = layout.maxBoxY();
+		float visScale = layout.visualHeightScale();
+		float lo = Math.max(0.0f, Math.min(bandMinNorm, bandMaxNorm)) * maxBoxY;
+		float hi = Math.min(maxBoxY, Math.max(bandMinNorm, bandMaxNorm) * maxBoxY);
+		if (hi <= lo + 1.0E-3f) {
+			lo = Math.max(0.0f, hi - 0.14f);
+		}
+
+		float[] pt = new float[6];
+		float[] localPt = new float[3];
+		for (int i = 0; i < count; i++) {
+			BodyPart part = layout.samplePointInBand(lo, hi, bodyYawDeg, rng, pt, localPt);
+			int raw = (part == BodyPart.HEAD && sampler.hasHumanFace() && rng.nextFloat() < 0.35f)
+					? sampler.sampleFacePixel(rng)
+					: sampler.sample(part, rng);
+			int jittered = applyLightnessJitter(raw, rng, 0.12f);
+
+			float peelSpread = 0.022f + rng.nextFloat() * 0.032f;
+			float phaseAngle = rng.nextFloat() * (float) (Math.PI * 2.0);
+			float sway = 0.018f + rng.nextFloat() * 0.024f;
+
+			out.x[i] = pt[0] + pt[3] * 0.025f;
+			out.y[i] = pt[1] * visScale + rng.nextFloat() * 0.05f;
+			out.z[i] = pt[2] + pt[5] * 0.025f;
+			out.homeX[i] = localPt[0] * visScale;
+			out.homeY[i] = localPt[1] * visScale;
+			out.homeZ[i] = localPt[2] * visScale;
+			boolean isWetClump = rng.nextFloat() < 0.22f;
+			// Upward aerodynamic blast + outward peel scatter as wind shears falling wet sand
+			out.vx[i] = entityVx * 0.50f + pt[3] * peelSpread + (float) Math.cos(phaseAngle) * sway;
+			out.vy[i] = entityVy * 0.34f + 0.068f + rng.nextFloat() * 0.065f;
+			out.vz[i] = entityVz * 0.50f + pt[5] * peelSpread + (float) Math.sin(phaseAngle) * sway;
+			out.size[i] = (isWetClump ? (0.105f + rng.nextFloat() * 0.045f) : (0.052f + rng.nextFloat() * 0.052f)) * sizeScale;
+			out.spinSpeed[i] = (isWetClump ? 0.16f : 0.28f) * (rng.nextFloat() * 2.0f - 1.0f);
+			out.colorArgb[i] = jittered;
+			out.lifetimeTicks[i] = 22 + rng.nextInt(16);
+			out.bigChunk[i] = isWetClump;
+			out.gatherEligible[i] = false;
+			out.sourcePart[i] = part;
 		}
 		out.count = count;
 	}

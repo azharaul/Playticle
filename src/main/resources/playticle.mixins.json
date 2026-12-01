@@ -4,10 +4,13 @@
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
 		"AvatarDimensionsMixin",
+		"BlockGapPhaseMixin",
 		"EntitySoundMixin",
 		"LivingEntityGlideMixin",
+		"MobTargetStealthMixin",
 		"PlayerBoatPhysicsMixin",
-		"PlayerFallAndGlideMixin"
+		"PlayerFallAndGlideMixin",
+		"TargetingConditionsStealthMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

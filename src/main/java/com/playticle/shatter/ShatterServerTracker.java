@@ -41,6 +41,11 @@ public final class ShatterServerTracker {
 				COOLDOWN_UNTIL_TICK.remove(handler.player.getUUID()));
 	}
 
+	public static void suppressNextLandingBreak(UUID uuid, long untilTick) {
+		COOLDOWN_UNTIL_TICK.put(uuid, untilTick);
+		PENDING_FALL.remove();
+	}
+
 	public static void onPreCauseFallDamage(
 			ServerPlayer sp,
 			double fallDistance,

@@ -3,6 +3,7 @@ package com.playticle.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.playticle.PlayticleMod;
 import com.playticle.client.fluid.ClientFluidDebugManager;
+import com.playticle.client.morph.ClientGameplayState;
 import com.playticle.client.morph.ClientMorphTracker;
 import com.playticle.client.morph.MorphTargetRaycaster;
 import com.playticle.client.render.ClientSkinResolver;
@@ -10,15 +11,19 @@ import com.playticle.client.render.MorphRenderDispatcher;
 import com.playticle.client.render.MorphTextureFactory;
 import com.playticle.client.ui.MorphUiHelper;
 import com.playticle.client.ui.PaletteDebugScreen;
+import com.playticle.client.ui.PlayticleHudOverlay;
 import com.playticle.client.ui.RadialMenuScreen;
 import com.playticle.config.PlayticleConfig;
 import com.playticle.morph.MorphFormRegistry;
 import com.playticle.net.DebugFluidPayload;
+import com.playticle.net.GameplayStatusPayload;
 import com.playticle.net.MorphUpdatePayload;
 import com.playticle.net.OpenDebugPalettePayload;
 import com.playticle.net.RequestMorphTargetEntityPayload;
 import com.playticle.net.RequestUnmorphPayload;
 import com.playticle.net.SyncFormsPayload;
+import com.playticle.net.ToggleGridSnapPayload;
+import com.playticle.net.TriggerMorphAbilityPayload;
 import com.playticle.shatter.client.ShatterClientModule;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
@@ -45,6 +50,8 @@ public class PlayticleClientMod implements ClientModInitializer {
 	public static KeyMapping unmorphKey;
 	public static KeyMapping cycleFavoriteKey;
 	public static KeyMapping morphTargetKey;
+	public static KeyMapping abilityKey;
+	public static KeyMapping gridSnapKey;
 
 	private static MorphTextureFactory textureFactory;
 	private static ClientSkinResolver skinResolver;
@@ -78,6 +85,18 @@ public class PlayticleClientMod implements ClientModInitializer {
 				InputConstants.KEY_V,
 				KEY_CATEGORY
 		));
+		abilityKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+				"key.playticle.ability",
+				InputConstants.Type.KEYBOARD,
+				InputConstants.KEY_R,
+				KEY_CATEGORY
+		));
+		gridSnapKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+				"key.playticle.grid_snap",
+				InputConstants.Type.KEYBOARD,
+				InputConstants.KEY_K,
+				KEY_CATEGORY
+		));
 
 		textureFactory = new MorphTextureFactory();
 		skinResolver = new ClientSkinResolver(textureFactory);
@@ -106,6 +125,7 @@ public class PlayticleClientMod implements ClientModInitializer {
 		LevelRenderEvents.START_MAIN.register(ctx -> ClientMorphTracker.beginRenderFrame());
 		HudElementRegistry.addLast(PlayticleMod.id("fluid_debug_hud"), ClientFluidDebugManager::extractHudOverlay);
 		HudElementRegistry.addLast(PlayticleMod.id("crosshair_target_hud"), PlayticleClientMod::extractCrosshairTargetHud);
+		HudElementRegistry.addLast(PlayticleMod.id("gameplay_hud"), PlayticleHudOverlay::extractHudOverlay);
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			if (client.level != null) {
@@ -129,6 +149,12 @@ public class PlayticleClientMod implements ClientModInitializer {
 							ClientPlayNetworking.send(new RequestMorphTargetEntityPayload(target.entity().getId()));
 						}
 					}
+					while (abilityKey.consumeClick()) {
+						ClientPlayNetworking.send(new TriggerMorphAbilityPayload(TriggerMorphAbilityPayload.ACTION_MORPH_ABILITY));
+					}
+					while (gridSnapKey.consumeClick()) {
+						ClientPlayNetworking.send(ToggleGridSnapPayload.INSTANCE);
+					}
 				} else {
 					wasRadialDown = false;
 					while (radialMenuKey.consumeClick()) {
@@ -136,6 +162,12 @@ public class PlayticleClientMod implements ClientModInitializer {
 					}
 					while (morphTargetKey.consumeClick()) {
 						// Ignore crosshair morph clicks while a screen is open
+					}
+					while (abilityKey.consumeClick()) {
+						// Drain buffered ability clicks while a screen is open
+					}
+					while (gridSnapKey.consumeClick()) {
+						// Drain buffered snap clicks while a screen is open
 					}
 				}
 				while (unmorphKey.consumeClick()) {
@@ -157,6 +189,7 @@ public class PlayticleClientMod implements ClientModInitializer {
 			com.playticle.client.render.BoatMorphRenderer.clearCache();
 			skinResolver.onResourceReload();
 			ClientMorphTracker.clear();
+			ClientGameplayState.clear();
 		});
 
 		ClientEntityEvents.ENTITY_UNLOAD.register((entity, world) -> {
@@ -180,6 +213,9 @@ public class PlayticleClientMod implements ClientModInitializer {
 
 		ClientPlayNetworking.registerGlobalReceiver(SyncFormsPayload.TYPE, (payload, context) ->
 				context.client().execute(() -> MorphFormRegistry.applySyncedForms(payload.forms())));
+
+		ClientPlayNetworking.registerGlobalReceiver(GameplayStatusPayload.TYPE, (payload, context) ->
+				context.client().execute(() -> ClientGameplayState.update(payload)));
 
 		ShatterClientModule.init();
 	}

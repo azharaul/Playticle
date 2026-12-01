@@ -1,5 +1,7 @@
 package com.playticle.net;
 
+import com.playticle.morph.BlockStealthManager;
+import com.playticle.morph.MorphAbilityHandler;
 import com.playticle.morph.MorphForm;
 import com.playticle.morph.MorphManager;
 import com.playticle.morph.MorphState;
@@ -27,11 +29,14 @@ public final class PlayticleNetworking {
 		PayloadTypeRegistry.clientboundPlay().register(DebugFluidPayload.TYPE, DebugFluidPayload.STREAM_CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(MorphUpdatePayload.TYPE, MorphUpdatePayload.STREAM_CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(SyncFormsPayload.TYPE, SyncFormsPayload.STREAM_CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(GameplayStatusPayload.TYPE, GameplayStatusPayload.STREAM_CODEC);
 
 		// C2S
 		PayloadTypeRegistry.serverboundPlay().register(RequestMorphPayload.TYPE, RequestMorphPayload.STREAM_CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(RequestMorphTargetEntityPayload.TYPE, RequestMorphTargetEntityPayload.STREAM_CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(RequestUnmorphPayload.TYPE, RequestUnmorphPayload.STREAM_CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(TriggerMorphAbilityPayload.TYPE, TriggerMorphAbilityPayload.STREAM_CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(ToggleGridSnapPayload.TYPE, ToggleGridSnapPayload.STREAM_CODEC);
 
 		ServerPlayNetworking.registerGlobalReceiver(RequestMorphPayload.TYPE, (payload, context) ->
 				context.server().execute(() ->
@@ -47,6 +52,26 @@ public final class PlayticleNetworking {
 				context.server().execute(() ->
 						MorphManager.handleClientRequestUnmorph(context.player())
 				));
+
+		ServerPlayNetworking.registerGlobalReceiver(TriggerMorphAbilityPayload.TYPE, (payload, context) ->
+				context.server().execute(() -> {
+					if (payload.action() == TriggerMorphAbilityPayload.ACTION_GAP_DASH) {
+						com.playticle.morph.GapPhaseManager.triggerSlipstreamDash(context.player());
+					} else {
+						MorphAbilityHandler.triggerActiveAbility(context.player());
+					}
+				}));
+
+		ServerPlayNetworking.registerGlobalReceiver(ToggleGridSnapPayload.TYPE, (payload, context) ->
+				context.server().execute(() ->
+						BlockStealthManager.toggleGridSnap(context.player())
+				));
+	}
+
+	public static void sendGameplayStatus(ServerPlayer recipient, GameplayStatusPayload payload) {
+		if (ServerPlayNetworking.canSend(recipient, GameplayStatusPayload.TYPE)) {
+			ServerPlayNetworking.send(recipient, payload);
+		}
 	}
 
 	public static void sendOpenDebugPalette(ServerPlayer recipient, ServerPlayer target) {

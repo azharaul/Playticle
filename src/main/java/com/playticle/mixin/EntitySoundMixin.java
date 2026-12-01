@@ -1,6 +1,9 @@
 package com.playticle.mixin;
 
 import com.playticle.config.PlayticleConfig;
+import com.playticle.morph.BlockStealthManager;
+import com.playticle.morph.MimicBlockHelper;
+import com.playticle.morph.MorphAttachments;
 import com.playticle.morph.MorphForm;
 import com.playticle.morph.MorphFormRegistry;
 import com.playticle.morph.MorphState;
@@ -8,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
@@ -33,7 +37,37 @@ public abstract class EntitySoundMixin {
 			return;
 		}
 		MorphForm form = MorphFormRegistry.get(formId);
-		if (form == null || form.type() != MorphForm.FormType.ENTITY) {
+		if (form == null) {
+			return;
+		}
+
+		if (form.type() == MorphForm.FormType.BLOCK_SKIN || form.type() == MorphForm.FormType.BLOCK_MIMIC) {
+			if (player.isShiftKeyDown() || BlockStealthManager.isGridSnapped(player.getUUID())) {
+				ci.cancel();
+				return;
+			}
+			if (form.type() == MorphForm.FormType.BLOCK_MIMIC) {
+				MorphState ms = MorphAttachments.get(player);
+				BlockState mimic = MimicBlockHelper.parseBlockState(ms.variantParam().orElse(null), MimicBlockHelper.defaultBlockState());
+				player.playSound(mimic.getSoundType().getStepSound(), 0.16f, 1.0f);
+			} else {
+				player.playSound(SoundEvents.STONE_STEP, 0.16f, 1.0f);
+			}
+			ci.cancel();
+			return;
+		}
+
+		if (form.type() == MorphForm.FormType.BOAT) {
+			player.playSound(SoundEvents.WOOD_STEP, 0.18f, 0.9f);
+			ci.cancel();
+			return;
+		}
+
+		if (form.type() != MorphForm.FormType.ENTITY) {
+			return;
+		}
+		if (form.abilities() != null && form.abilities().contains("silent_step")) {
+			ci.cancel();
 			return;
 		}
 		Identifier stepId = Identifier.fromNamespaceAndPath(form.target().getNamespace(), "entity." + form.target().getPath() + ".step");

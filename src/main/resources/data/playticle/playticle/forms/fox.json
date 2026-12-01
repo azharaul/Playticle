@@ -2,8 +2,30 @@
   "type": "entity",
   "target": "minecraft:fox",
   "display_name": "Fox",
-  "dimensions": { "width": 0.6, "height": 0.7, "eye_height": 0.4 },
-  "face": { "mode": "decal", "anchor": "head", "uv": [0, 0, 8, 8], "offset": [0.0, 0.02, -0.02] },
+  "dimensions": {
+    "width": 0.6,
+    "height": 0.7,
+    "eye_height": 0.4
+  },
+  "face": {
+    "mode": "decal",
+    "anchor": "head",
+    "uv": [
+      0,
+      0,
+      8,
+      8
+    ],
+    "offset": [
+      0.0,
+      0.02,
+      -0.02
+    ]
+  },
   "recolor": "gradient_map",
-  "abilities": []
+  "abilities": [
+    "berry_immune",
+    "pounce",
+    "night_agility"
+  ]
 }
